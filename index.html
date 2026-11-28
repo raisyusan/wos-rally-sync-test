@@ -1322,9 +1322,8 @@
       el.presetList.appendChild(item);
     });
 
-    var full = presets.length >= MAX_PRESETS;
-    el.savePresetBtn.disabled = full;
-    el.savePresetBtn.style.opacity = full ? '0.5' : '1';
+    // 上限到達時も押せる状態を保ち、押下時にエラーを通知する
+    el.savePresetBtn.style.opacity = presets.length >= MAX_PRESETS ? '0.5' : '1';
   }
 
   // 現在の設定からプリセット用のスナップショットを作る
@@ -1609,8 +1608,7 @@
       el.playersContainer.appendChild(card);
     });
 
-    // 追加ボタンの有効/無効
-    el.addPlayerBtn.disabled = state.players.length >= MAX_PLAYERS;
+    // 上限到達時も押せる状態を保ち、押下時にエラーを通知する
     el.addPlayerBtn.style.opacity = state.players.length >= MAX_PLAYERS ? '0.5' : '1';
   }
 
@@ -2300,7 +2298,10 @@
 
   // プレイヤーを追加する
   function addPlayer() {
-    if (state.players.length >= MAX_PLAYERS) return;
+    if (state.players.length >= MAX_PLAYERS) {
+      showToast('プレイヤーは最大' + MAX_PLAYERS + '人までです', true);
+      return;
+    }
     state.players.push({ name: '', march: 60, rally: 5, tag: '' });
     renderPlayers();
     compute();
