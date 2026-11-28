@@ -2240,6 +2240,16 @@
 
   // タイムゾーン切替
   function setTz(tz) {
+    // 目標の着弾時刻は同じ瞬間を指すよう、切替先の時刻へ変換する
+    if (state.tz !== tz) {
+      var diffMin = tzOffsetMin(tz) - tzOffsetMin(state.tz);
+      var total = state.targetH * 3600 + state.targetM * 60 + state.targetS + diffMin * 60;
+      total = ((total % 86400) + 86400) % 86400;
+      state.targetH = Math.floor(total / 3600);
+      state.targetM = Math.floor((total % 3600) / 60);
+      state.targetS = total % 60;
+      writeInputs();
+    }
     state.tz = tz;
     el.tzUtc.classList.toggle('active', tz === 'UTC');
     el.tzJst.classList.toggle('active', tz === 'JST');
