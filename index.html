@@ -392,13 +392,14 @@
     color: var(--text);
     font-size: 13px;
     font-weight: 800;
+    line-height: 1.15;
     border-radius: 10px;
-    padding: 8px 4px;
+    padding: 6px 4px;
     min-height: 48px;
     cursor: pointer;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    /* 分と秒を2行で表示し、長い秒数も折り返して省略しない */
+    white-space: pre-line;
+    overflow-wrap: anywhere;
   }
   .impact-btn:active {
     background: var(--accent-soft);
@@ -724,10 +725,11 @@
   .add-btn:active { border-color: var(--accent); color: var(--accent); }
 
   /* 設定スロット */
-  .preset-list { display: grid; gap: 8px; }
+  .preset-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .preset-empty { font-size: 14px; color: var(--muted); }
   .preset-item {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     background: #0d131b;
@@ -735,7 +737,8 @@
     border-radius: 10px;
     padding: 10px 12px;
   }
-  .preset-info { flex: 1; min-width: 0; }
+  /* 名称・保存日時は1行目、操作ボタンは等幅で2行目に並べる */
+  .preset-info { flex: 1 1 100%; min-width: 0; }
   .preset-name {
     font-size: 15px;
     font-weight: 700;
@@ -745,6 +748,8 @@
   }
   .preset-meta { font-size: 12px; color: var(--muted); }
   .preset-btn {
+    flex: 1 1 0;
+    min-width: 0;
     appearance: none;
     border: 1px solid var(--card-border);
     background: transparent;
@@ -1843,10 +1848,10 @@
     return min;
   }
 
-  // 秒数をボタン用の短い表記にする
+  // 秒数をボタン用の短い表記にする（分と秒は改行し、スマホ幅でも省略しない）
   function formatDelay(sec) {
     if (sec >= 60 && sec % 60 === 0) return (sec / 60) + '分';
-    if (sec >= 60) return Math.floor(sec / 60) + '分' + (sec % 60) + '秒';
+    if (sec >= 60) return Math.floor(sec / 60) + '分\n' + (sec % 60) + '秒';
     return sec + '秒';
   }
 
