@@ -166,6 +166,9 @@
   /* テキスト入力欄のリサイズは自前ハンドルで縦幅のみ（スマホ・PC 共通） */
   textarea {
     resize: none;
+    /* 縦幅を抑えるため上下の余白を詰める */
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
   /* 自前リサイズハンドルを重ねるための包み */
   .textarea-wrap {
@@ -310,11 +313,6 @@
     background: var(--accent-soft);
     border-color: var(--accent);
   }
-  .quick-btn.small {
-    padding: 6px 12px;
-    min-height: 36px;
-    font-size: 14px;
-  }
   /* モードBのクイック調整は着弾タイミングボタンと同じ1行・同サイズにする */
   .quick-label {
     display: block;
@@ -431,14 +429,14 @@
     background: #0d131b;
     border: 1px solid var(--card-border);
     border-radius: 10px;
-    padding: 10px;
-    margin-bottom: 8px;
+    padding: 8px;
+    margin-bottom: 6px;
   }
   .player-top {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
+    gap: 6px;
+    margin-bottom: 4px;
   }
   .player-num {
     flex: 0 0 auto;
@@ -452,18 +450,50 @@
     line-height: 22px;
     text-align: center;
   }
+  /* 並び替え用のドラッグハンドル（タッチでもドラッグできる） */
+  .drag-handle {
+    flex: 0 0 auto;
+    appearance: none;
+    width: 36px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 18px;
+    line-height: 1;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .drag-handle:active {
+    cursor: grabbing;
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .drag-handle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .sortable-dragging {
+    opacity: 0.65;
+    border-color: var(--accent);
+  }
   .player-top input[data-field="name"] {
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
-    min-height: 44px;
-    padding: 8px 10px;
+    min-height: 40px;
+    padding: 6px 10px;
   }
   .player-remove {
     flex: 0 0 auto;
     appearance: none;
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     padding: 0;
     border: 1px solid var(--card-border);
     border-radius: 10px;
@@ -478,7 +508,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 10px;
+    gap: 4px 8px;
   }
   .param {
     display: flex;
@@ -493,20 +523,20 @@
   }
   .param input,
   .param select {
-    min-height: 44px;
-    padding: 8px;
+    min-height: 40px;
+    padding: 6px 8px;
   }
-  .player-bottom input[data-field="march"] { width: 60px; }
-  .player-bottom select[data-field="rally"] { width: 74px; }
+  .player-bottom input[data-field="march"] { width: 52px; }
+  .player-bottom select[data-field="rally"] { width: 68px; }
   .param-unit {
     font-size: 12px;
     color: var(--muted);
   }
-  .param.tag { flex: 1 1 96px; }
+  .param.tag { flex: 1 1 60px; }
   .param.tag input {
     flex: 1 1 auto;
     width: auto;
-    min-width: 56px;
+    min-width: 48px;
   }
 
   /* 結果 */
@@ -592,11 +622,14 @@
     gap: 8px;
     margin-bottom: 6px;
   }
-  .memo-title {
+  /* メモのタイトルは自由入力（番号は自動のまま） */
+  .memo-top .memo-title-input {
     flex: 1 1 auto;
-    font-size: 13px;
+    width: auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 10px;
     font-weight: 700;
-    color: var(--muted);
   }
   .memo-body {
     display: flex;
@@ -604,11 +637,10 @@
     gap: 8px;
   }
   .memo-body textarea {
-    min-height: 64px;
+    min-height: 56px;
   }
   .memo-body .mini-copy-btn {
     flex: 0 0 auto;
-    min-height: 64px;
   }
 
   /* チャット文プレビュー */
@@ -857,6 +889,7 @@
           </span>
           <button type="button" class="mini-copy-btn" id="copyPrefixBtn">コピー</button>
         </span>
+      </div>
       <div class="textarea-wrap">
         <textarea id="chatPrefix" rows="2" maxlength="500" placeholder="例: 集結をお願いします"></textarea>
         <button type="button" class="resize-handle" aria-controls="chatPrefix" aria-label="テキストエリアの高さを変更"></button>
@@ -890,13 +923,12 @@
       <span class="head-tools">
         <span class="info-wrap">
           <button type="button" class="info-btn" aria-expanded="false" aria-controls="hintMemo" aria-label="ヒントを表示">i</button>
-          <span class="info-hint" id="hintMemo" role="tooltip" hidden>右下のハンドル（↕）をドラッグすると縦幅を変更できます。入力内容に応じて高さは自動で伸びます。</span>
+          <span class="info-hint" id="hintMemo" role="tooltip" hidden>メモは1〜10件、各500文字まで保存できます。タイトルは各30文字まで入力できます。「コピー」でそのメモの本文だけをコピーします。⠿ をドラッグすると並び替えできます（↑↓キーでも可）。右下のハンドル（↕）をドラッグすると縦幅を変更できます。入力内容に応じて高さは自動で伸びます。</span>
         </span>
       </span>
     </div>
     <div id="memosContainer"></div>
     <button type="button" class="add-btn" id="addMemoBtn">＋ メモを追加</button>
-    <p class="hint">メモは1〜10件、各500文字まで保存できます。「コピー」でそのメモの本文だけをコピーします。</p>
   </section>
 
   <!-- プレイヤー一覧 -->
@@ -904,13 +936,7 @@
     <h2>プレイヤー（最大5人）</h2>
     <div id="playersContainer"></div>
     <button type="button" class="add-btn" id="addPlayerBtn">＋ プレイヤーを追加</button>
-    <div class="quick-row" aria-label="行軍時間のクイック調整（最後に触った入力欄に適用）">
-      <button type="button" class="quick-btn small" data-march-delta="5">+5秒</button>
-      <button type="button" class="quick-btn small" data-march-delta="10">+10秒</button>
-      <button type="button" class="quick-btn small" data-march-delta="30">+30秒</button>
-      <button type="button" class="quick-btn small" data-march-delta="60">+1分</button>
-    </div>
-    <p class="hint">行軍時間のクイック調整は、最後にフォーカスした行軍時間入力欄に適用されます。</p>
+    <p class="hint">⠿ をドラッグすると並び替えできます（↑↓キーでも可）。</p>
   </section>
 
   <!-- 設定スロット -->
@@ -947,6 +973,9 @@
   var MAX_PRESETS = 5;
   var MAX_MEMOS = 10;
   var MEMO_MAX_LEN = 500;
+  var MEMO_TITLE_MAX_LEN = 30;
+  var MIN_TEXTAREA_H = 48;
+  var MAX_TEXTAREA_H = 600;
 
   function $(id) { return document.getElementById(id); }
   var el = {
@@ -987,11 +1016,11 @@
     prefix: '',
     suffix: '',
     memos: [''],
-    players: []
+    memoTitles: [''],
+    players: [],
+    // ユーザーが手動で変更したテキストエリアの高さ（未設定は null）
+    heights: { prefix: null, suffix: null, memos: [] }
   };
-
-  // 最後にフォーカスした行軍時間入力欄
-  var lastMarchInput = null;
 
   // 保存済み設定プリセット（最大5件）
   var presets = [];
@@ -1046,6 +1075,52 @@
     return out;
   }
 
+  // メモのタイトル配列を検証して整える（最大30文字）
+  function sanitizeMemoTitles(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.slice(0, MAX_MEMOS).map(function (t) {
+      return typeof t === 'string' ? t.slice(0, MEMO_TITLE_MAX_LEN) : '';
+    });
+  }
+
+  // メモの件数に合わせてタイトル配列の長さを揃える
+  function alignMemoTitles() {
+    var out = [];
+    for (var i = 0; i < state.memos.length; i++) {
+      var v = state.memoTitles[i];
+      out.push(typeof v === 'string' ? v.slice(0, MEMO_TITLE_MAX_LEN) : '');
+    }
+    state.memoTitles = out;
+  }
+
+  // テキストエリアの保存高さを 48〜600px に丸める（未設定は null）
+  function clampHeight(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return null;
+    return Math.min(Math.max(Math.round(v), MIN_TEXTAREA_H), MAX_TEXTAREA_H);
+  }
+
+  // 高さ設定を検証して整える
+  function sanitizeHeights(h) {
+    if (!h || typeof h !== 'object') return { prefix: null, suffix: null, memos: [] };
+    return {
+      prefix: clampHeight(h.prefix),
+      suffix: clampHeight(h.suffix),
+      memos: Array.isArray(h.memos) ? h.memos.slice(0, MAX_MEMOS).map(function (v) {
+        return clampHeight(v);
+      }) : []
+    };
+  }
+
+  // メモの件数に合わせて高さ配列の長さを揃える
+  function alignMemoHeights() {
+    var out = [];
+    for (var i = 0; i < state.memos.length; i++) {
+      var v = state.heights.memos[i];
+      out.push(typeof v === 'number' ? v : null);
+    }
+    state.heights.memos = out;
+  }
+
   // カスタムボタンの秒数を検証して整える（4件・最低300秒）
   function sanitizeButtonSeconds(arr) {
     var defaults = [600, 610, 620, 630];
@@ -1093,8 +1168,12 @@
       if (typeof data.prefix === 'string') state.prefix = data.prefix.slice(0, 500);
       if (typeof data.suffix === 'string') state.suffix = data.suffix.slice(0, 500);
       if (Array.isArray(data.memos)) state.memos = sanitizeMemos(data.memos);
+      if (Array.isArray(data.memoTitles)) state.memoTitles = sanitizeMemoTitles(data.memoTitles);
       if (Array.isArray(data.buttonSeconds)) state.buttonSeconds = sanitizeButtonSeconds(data.buttonSeconds);
       if (Array.isArray(data.players)) state.players = sanitizePlayers(data.players);
+      if (data.heights && typeof data.heights === 'object') state.heights = sanitizeHeights(data.heights);
+      alignMemoTitles();
+      alignMemoHeights();
       normalizeDelaySelection();
     } catch (e) { /* 壊れた保存データは無視する */ }
   }
@@ -1111,7 +1190,13 @@
         prefix: state.prefix,
         suffix: state.suffix,
         memos: state.memos,
-        players: state.players
+        memoTitles: state.memoTitles,
+        players: state.players,
+        heights: {
+          prefix: state.heights.prefix,
+          suffix: state.heights.suffix,
+          memos: state.heights.memos.slice(0, MAX_MEMOS)
+        }
       }));
     } catch (e) { /* 保存失敗でも操作を続行する */ }
   }
@@ -1141,7 +1226,11 @@
           suffix: typeof p.suffix === 'string' ? p.suffix.slice(0, 500) : '',
           // 旧プリセットにはメモが無いため、その場合は null として現状維持する
           memos: Array.isArray(p.memos) ? sanitizeMemos(p.memos) : null,
-          players: sanitizePlayers(p.players)
+          // 旧プリセットにはタイトルが無いため、その場合は null として扱う
+          memoTitles: Array.isArray(p.memoTitles) ? sanitizeMemoTitles(p.memoTitles) : null,
+          players: sanitizePlayers(p.players),
+          // 旧プリセットには高さが無いため、null として rows=2 から開始する
+          heights: sanitizeHeights(p.heights)
         };
       });
     } catch (e) { /* 壊れた保存データは無視する */ }
@@ -1220,9 +1309,15 @@
       prefix: state.prefix,
       suffix: state.suffix,
       memos: state.memos.slice(),
+      memoTitles: state.memoTitles.slice(),
       players: state.players.map(function (p) {
         return { name: p.name, march: p.march, rally: p.rally, tag: p.tag };
-      })
+      }),
+      heights: {
+        prefix: state.heights.prefix,
+        suffix: state.heights.suffix,
+        memos: state.heights.memos.slice(0, MAX_MEMOS)
+      }
     };
   }
 
@@ -1277,7 +1372,17 @@
     state.suffix = pr.suffix || '';
     // メモが含まれるプリセットのみ適用する（旧プリセットは現状維持）
     if (Array.isArray(pr.memos)) state.memos = sanitizeMemos(pr.memos);
+    if (Array.isArray(pr.memoTitles)) {
+      state.memoTitles = sanitizeMemoTitles(pr.memoTitles);
+    } else if (Array.isArray(pr.memos)) {
+      // タイトル未保存の旧プリセットは空タイトルで揃える
+      state.memoTitles = [];
+    }
     state.players = sanitizePlayers(pr.players);
+    // 旧プリセットは高さ未保存のため、読み込み時に rows=2 起点へ戻す
+    state.heights = sanitizeHeights(pr.heights);
+    alignMemoTitles();
+    alignMemoHeights();
     if (state.players.length === 0) {
       state.players.push({ name: '', march: 60, rally: 5, tag: '' });
     }
@@ -1337,6 +1442,12 @@
       return ta.value.slice(0, MEMO_MAX_LEN);
     });
     if (state.memos.length === 0) state.memos = [''];
+    // メモのタイトルも状態へ反映する
+    var titleInputs = el.memosContainer.querySelectorAll('[data-field="memo-title"]');
+    state.memoTitles = Array.prototype.map.call(titleInputs, function (inp) {
+      return inp.value.slice(0, MEMO_TITLE_MAX_LEN);
+    });
+    if (state.memoTitles.length === 0) state.memoTitles = [''];
   }
 
   function writeInputs() {
@@ -1348,8 +1459,6 @@
   // プレイヤー行を描画する（2行コンパクトレイアウト）
   function renderPlayers() {
     el.playersContainer.textContent = '';
-    // 再描画で入力欄が作り直されるため、参照をリセットする
-    lastMarchInput = null;
     state.players.forEach(function (p, idx) {
       var card = document.createElement('div');
       card.className = 'player-card';
@@ -1358,6 +1467,13 @@
       // 1行目: 番号・名前・削除
       var top = document.createElement('div');
       top.className = 'player-top';
+
+      var dragHandle = document.createElement('button');
+      dragHandle.type = 'button';
+      dragHandle.className = 'drag-handle';
+      dragHandle.textContent = '⠿';
+      dragHandle.setAttribute('aria-label', 'プレイヤー' + (idx + 1) + 'をドラッグして並び替え');
+      top.appendChild(dragHandle);
 
       var num = document.createElement('span');
       num.className = 'player-num';
@@ -1407,7 +1523,6 @@
       marchInput.pattern = '[0-9]*';
       marchInput.autocomplete = 'off';
       marchInput.value = String(p.march);
-      marchInput.addEventListener('focus', function () { lastMarchInput = marchInput; });
       marchGroup.appendChild(marchInput);
       var unit = document.createElement('span');
       unit.className = 'param-unit';
@@ -1481,16 +1596,37 @@
       var top = document.createElement('div');
       top.className = 'memo-top';
 
+      var dragHandle = document.createElement('button');
+      dragHandle.type = 'button';
+      dragHandle.className = 'drag-handle';
+      dragHandle.textContent = '⠿';
+      dragHandle.setAttribute('aria-label', 'メモ' + (idx + 1) + 'をドラッグして並び替え');
+      top.appendChild(dragHandle);
+
       var num = document.createElement('span');
       num.className = 'player-num';
       num.textContent = String(idx + 1);
       num.setAttribute('aria-hidden', 'true');
       top.appendChild(num);
 
-      var title = document.createElement('span');
-      title.className = 'memo-title';
-      title.textContent = 'メモ' + (idx + 1);
-      top.appendChild(title);
+      // タイトルは自由入力（番号は上の自動番号を使う）
+      var titleInput = document.createElement('input');
+      titleInput.type = 'text';
+      titleInput.id = 'memo-title-' + idx;
+      titleInput.className = 'memo-title-input';
+      titleInput.setAttribute('data-field', 'memo-title');
+      titleInput.autocomplete = 'off';
+      titleInput.maxLength = MEMO_TITLE_MAX_LEN;
+      titleInput.value = state.memoTitles[idx] || '';
+      titleInput.placeholder = 'タイトル';
+      titleInput.setAttribute('aria-label', 'メモ' + (idx + 1) + 'のタイトル（最大30文字）');
+      titleInput.addEventListener('input', function () {
+        var v = titleInput.value.slice(0, MEMO_TITLE_MAX_LEN);
+        if (titleInput.value !== v) titleInput.value = v;
+        state.memoTitles[idx] = v;
+        saveSettings();
+      });
+      top.appendChild(titleInput);
 
       var removeBtn = document.createElement('button');
       removeBtn.type = 'button';
@@ -1503,6 +1639,9 @@
       removeBtn.addEventListener('click', function () {
         if (state.memos.length <= 1) return;
         state.memos.splice(idx, 1);
+        // タイトルと高さも同じ index で詰める
+        state.memoTitles.splice(idx, 1);
+        state.heights.memos.splice(idx, 1);
         renderMemos();
         saveSettings();
       });
@@ -1556,12 +1695,142 @@
 
       card.appendChild(body);
       el.memosContainer.appendChild(card);
+
+      // 保存済みの高さがあれば復元する（はみ出す場合だけ伸ばす）
+      applySavedHeight(ta);
     });
 
     var full = state.memos.length >= MAX_MEMOS;
     el.addMemoBtn.disabled = full;
     el.addMemoBtn.style.opacity = full ? '0.5' : '1';
     autoResizeAll();
+  }
+
+  // プレイヤーの並び順をDOMから確定し、状態・保存・チャット文へ反映する
+  function commitPlayerOrder() {
+    var cards = Array.prototype.slice.call(el.playersContainer.querySelectorAll('.player-card'));
+    if (cards.length === 0) return;
+    state.players = cards.map(function (card) {
+      return {
+        name: card.querySelector('[data-field="name"]').value.trim(),
+        march: clampInt(card.querySelector('[data-field="march"]').value, 0, 86400 * 30),
+        rally: parseInt(card.querySelector('[data-field="rally"]').value, 10) || 5,
+        tag: card.querySelector('[data-field="tag"]').value.trim()
+      };
+    });
+    renderPlayers();
+    compute();
+  }
+
+  // メモの並び順と縦幅をDOMから確定し、状態・保存へ反映する
+  function commitMemoOrder() {
+    var cards = Array.prototype.slice.call(el.memosContainer.querySelectorAll('.memo-card'));
+    if (cards.length === 0) return;
+    var nextMemos = [];
+    var nextTitles = [];
+    var nextHeights = [];
+    cards.forEach(function (card) {
+      var ta = card.querySelector('textarea');
+      nextMemos.push(ta.value.slice(0, MEMO_MAX_LEN));
+      var titleInput = card.querySelector('[data-field="memo-title"]');
+      nextTitles.push(titleInput ? titleInput.value.slice(0, MEMO_TITLE_MAX_LEN) : '');
+      // 手動変更された高さだけを元の index から取り出して一緒に移動する
+      var oldIdx = parseInt(card.getAttribute('data-index'), 10);
+      var h = state.heights.memos[oldIdx];
+      nextHeights.push(typeof h === 'number' ? h : null);
+    });
+    state.memos = nextMemos;
+    state.memoTitles = nextTitles;
+    state.heights.memos = nextHeights;
+    renderMemos();
+    saveSettings();
+  }
+
+  // カードをドラッグまたは↑↓キーで並び替える（PC・タッチ共通）
+  function makeSortable(container, cardSelector, onCommit) {
+    var drag = null;
+
+    // イベント対象から並び替え対象のカードを求める
+    function cardOf(target) {
+      if (!target || !target.closest) return null;
+      var handle = target.closest('.drag-handle');
+      if (!handle || !container.contains(handle)) return null;
+      return handle.closest(cardSelector);
+    }
+
+    container.addEventListener('pointerdown', function (e) {
+      var card = cardOf(e.target);
+      if (!card || drag) return;
+      var handle = e.target.closest('.drag-handle');
+      e.preventDefault();
+      drag = { card: card, moved: false, pointerId: e.pointerId };
+      card.classList.add('sortable-dragging');
+      try { handle.setPointerCapture(e.pointerId); } catch (err) { /* 非対応ブラウザは無視 */ }
+
+      function onMove(ev) {
+        if (!drag || ev.pointerId !== drag.pointerId) return;
+        var cards = Array.prototype.slice.call(container.querySelectorAll(cardSelector));
+        var before = null;
+        for (var i = 0; i < cards.length; i++) {
+          var other = cards[i];
+          if (other === drag.card) continue;
+          var rect = other.getBoundingClientRect();
+          if (!rect.height) continue;
+          if (ev.clientY < rect.top + rect.height / 2) { before = other; break; }
+        }
+        if (before) {
+          if (drag.card.nextElementSibling !== before) {
+            container.insertBefore(drag.card, before);
+            drag.moved = true;
+          }
+        } else if (drag.card !== container.lastElementChild) {
+          container.appendChild(drag.card);
+          drag.moved = true;
+        }
+      }
+
+      function onEnd(ev) {
+        if (!drag) return;
+        if (ev && ev.pointerId !== drag.pointerId) return;
+        var changed = drag.moved;
+        drag.card.classList.remove('sortable-dragging');
+        drag = null;
+        // DOM移動で Pointer Capture が解除されるため、document 側で受ける
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onEnd);
+        document.removeEventListener('pointercancel', onEnd);
+        try { handle.releasePointerCapture(e.pointerId); } catch (err) { /* 無視 */ }
+        if (changed) onCommit();
+      }
+
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onEnd);
+      document.addEventListener('pointercancel', onEnd);
+    });
+
+    // キーボードでも並び替えられるようにする（↑↓で1つ移動）
+    container.addEventListener('keydown', function (e) {
+      var card = cardOf(e.target);
+      if (!card) return;
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      if (e.key === 'ArrowUp') {
+        var prev = card.previousElementSibling;
+        if (!prev || !prev.matches(cardSelector)) return;
+        container.insertBefore(card, prev);
+      } else {
+        var next = card.nextElementSibling;
+        if (!next || !next.matches(cardSelector)) return;
+        container.insertBefore(next, card);
+      }
+      onCommit();
+    });
+  }
+
+  // プレイヤーとメモの並び替えを有効にする
+  function bindSortable() {
+    makeSortable(el.playersContainer, '.player-card', commitPlayerOrder);
+    makeSortable(el.memosContainer, '.memo-card', commitMemoOrder);
   }
 
   // 現在のプレイヤー構成で、集結開始が過去にならない最小秒数を求める
@@ -1969,19 +2238,6 @@
     compute();
   }
 
-  // 行軍時間を秒単位で調整する（最後に触った入力欄）
-  function adjustMarch(deltaSec) {
-    if (!lastMarchInput) {
-      var first = el.playersContainer.querySelector('[data-field="march"]');
-      if (first) lastMarchInput = first;
-    }
-    if (!lastMarchInput) return;
-    var cur = clampInt(lastMarchInput.value, 0, 86400 * 30);
-    var next = Math.min(Math.max(cur + deltaSec, 0), 86400 * 30);
-    lastMarchInput.value = String(next);
-    compute();
-  }
-
   // プレイヤーを追加する
   function addPlayer() {
     if (state.players.length >= MAX_PLAYERS) return;
@@ -1995,6 +2251,8 @@
     if (state.memos.length >= MAX_MEMOS) return;
     readInputs();
     state.memos.push('');
+    state.memoTitles.push('');
+    state.heights.memos.push(null);
     renderMemos();
     saveSettings();
     var inputs = el.memosContainer.querySelectorAll('textarea');
@@ -2019,19 +2277,70 @@
     el.panelB.hidden = state.mode !== 'B';
     renderPlayers();
     renderMemos();
+    // prefix/suffix の保存済み高さを復元する（旧データは rows=2 起点）
+    applySavedHeight(el.chatPrefix);
+    applySavedHeight(el.chatSuffix);
     autoResizeAll();
+  }
+
+  // テキストエリアに対応する保存済みの高さを返す（未設定は null）
+  function savedHeightFor(ta) {
+    if (!ta) return null;
+    if (ta.id === 'chatPrefix') return state.heights.prefix;
+    if (ta.id === 'chatSuffix') return state.heights.suffix;
+    var m = /^memo-(\d+)$/.exec(ta.id || '');
+    if (!m) return null;
+    var v = state.heights.memos[parseInt(m[1], 10)];
+    return typeof v === 'number' ? v : null;
+  }
+
+  // 保存済みの高さをテキストエリアへ反映する
+  function applySavedHeight(ta) {
+    if (!ta) return;
+    var h = savedHeightFor(ta);
+    if (h === null) {
+      // 高さ未保存（旧データ）は手動指定を解除して rows=2 起点に戻す
+      if (ta.dataset.manual === '1') {
+        delete ta.dataset.manual;
+        ta.style.height = '';
+      }
+      return;
+    }
+    ta.dataset.manual = '1';
+    ta.style.height = h + 'px';
+    // 復元後に内容がはみ出す場合だけ伸ばす
+    autoResize(ta);
+  }
+
+  // 手動変更した高さを状態へ記憶する（save=true で localStorage にも保存）
+  function rememberHeight(ta, save) {
+    if (!ta) return;
+    var h = clampHeight(parseFloat(ta.style.height));
+    if (h === null) return;
+    if (ta.id === 'chatPrefix') {
+      state.heights.prefix = h;
+    } else if (ta.id === 'chatSuffix') {
+      state.heights.suffix = h;
+    } else {
+      var m = /^memo-(\d+)$/.exec(ta.id || '');
+      if (!m) return;
+      state.heights.memos[parseInt(m[1], 10)] = h;
+    }
+    if (save) saveSettings();
   }
 
   // テキストエリアの高さを内容に合わせて自動調整する（縦幅のみ）
   function autoResize(ta) {
     if (!ta) return;
+    // 上下ボーダー分を足さないと 1〜2px 余分にスクロールが出る
+    var extra = ta.offsetHeight - ta.clientHeight + 1;
     if (ta.dataset.manual === '1') {
       // 手動で縮めた高さを尊重し、内容がはみ出す場合だけ伸ばす
-      if (ta.scrollHeight > ta.clientHeight + 1) ta.style.height = ta.scrollHeight + 'px';
+      if (ta.scrollHeight > ta.clientHeight + 1) ta.style.height = (ta.scrollHeight + extra) + 'px';
       return;
     }
     ta.style.height = 'auto';
-    var h = ta.scrollHeight;
+    var h = ta.scrollHeight + extra;
     if (h > 0) ta.style.height = h + 'px';
   }
 
@@ -2055,14 +2364,17 @@
 
       function onMove(ev) {
         var next = startH + (ev.clientY - startY);
-        next = Math.min(Math.max(next, 48), 600);
+        next = Math.min(Math.max(next, MIN_TEXTAREA_H), MAX_TEXTAREA_H);
         ta.style.height = next + 'px';
         ta.dataset.manual = '1';
+        rememberHeight(ta, false);
       }
       function onEnd() {
         btn.removeEventListener('pointermove', onMove);
         btn.removeEventListener('pointerup', onEnd);
         btn.removeEventListener('pointercancel', onEnd);
+        // ドラッグ終了時に高さを保存する
+        rememberHeight(ta, true);
         try { btn.releasePointerCapture(pid); } catch (err) { /* 無視 */ }
       }
       btn.addEventListener('pointermove', onMove);
@@ -2078,10 +2390,11 @@
       var ta = document.getElementById(btn.getAttribute('aria-controls'));
       if (!ta) return;
       e.preventDefault();
-      var cur = ta.getBoundingClientRect().height || 48;
+      var cur = ta.getBoundingClientRect().height || MIN_TEXTAREA_H;
       var next = cur + (e.key === 'ArrowUp' ? -16 : 16);
-      ta.style.height = Math.min(Math.max(next, 48), 600) + 'px';
+      ta.style.height = Math.min(Math.max(next, MIN_TEXTAREA_H), MAX_TEXTAREA_H) + 'px';
       ta.dataset.manual = '1';
+      rememberHeight(ta, true);
     });
   }
 
@@ -2153,12 +2466,6 @@
       });
     });
 
-    Array.prototype.forEach.call(document.querySelectorAll('[data-march-delta]'), function (btn) {
-      btn.addEventListener('click', function () {
-        adjustMarch(parseInt(btn.getAttribute('data-march-delta'), 10));
-      });
-    });
-
     el.addPlayerBtn.addEventListener('click', addPlayer);
     el.addMemoBtn.addEventListener('click', addMemo);
     el.savePresetBtn.addEventListener('click', saveCurrentPreset);
@@ -2168,6 +2475,7 @@
 
     bindResizeHandle();
     bindInfoButtons();
+    bindSortable();
 
     // ウィンドウ幅変更で折り返しが変わるため再調整する
     var resizeTimer = null;
@@ -2175,6 +2483,8 @@
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeTimer = setTimeout(autoResizeAll, 150);
     });
+    // 画像やフォントの読み込み後にもう一度合わせる
+    window.addEventListener('load', autoResizeAll);
   }
 
   // 起動処理
