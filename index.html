@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>集結シンクロタイマー（ホワイトアウト・サバイバル）</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --card: #151b23;
+    --card-border: #2a3340;
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --accent: #4c8dff;
+    --accent-press: #2f6fd6;
+    --accent-soft: rgba(76, 141, 255, 0.16);
+    --ok: #3fb950;
+    --warn: #d29922;
+    --danger: #f85149;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .container {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 16px 12px 96px;
+  }
+  h1 {
+    font-size: 20px;
+    margin: 8px 0 4px;
+    text-align: center;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+    margin: 0 0 16px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  h2 {
+    font-size: 15px;
+    margin: 0 0 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  /* 時計 */
+  .clock-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .tz-toggle {
+    display: inline-flex;
+    border: 1px solid var(--card-border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .tz-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 16px;
+    font-weight: 700;
+    padding: 8px 18px;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  .tz-btn.active {
+    background: var(--accent);
+    color: #fff;
+  }
+  .clock-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 4px;
+    border-radius: 8px;
+  }
+  .clock-row.primary {
+    background: var(--accent-soft);
+  }
+  /* タイムゾーン名と補足を縦積みにして、狭い画面でも折り返さないようにする */
+  .clock-label {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.2;
+  }
+  .clock-tz {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .clock-note {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .clock-row.primary .clock-tz { color: var(--accent); }
+  .clock-row.primary .clock-note { color: var(--accent); opacity: 0.85; }
+  .clock-time {
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+  .clock-row:not(.primary) .clock-time {
+    font-size: 20px;
+    color: var(--muted);
+  }
+  .clock-date {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: right;
+    margin-top: 2px;
+  }
+
+  /* フォーム */
+  .field {
+    margin-bottom: 10px;
+  }
+  .field label {
+    display: block;
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  input[type="text"],
+  input[type="number"],
+  select,
+  textarea {
+    width: 100%;
+    font-size: 16px;
+    padding: 10px 12px;
+    min-height: 48px;
+    color: var(--text);
+    background: #0d131b;
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+  }
+  /* テキスト入力欄のリサイズは自前ハンドルで縦幅のみ（スマホ・PC 共通） */
+  textarea {
+    resize: none;
+  }
+  /* 自前リサイズハンドルを重ねるための包み */
+  .textarea-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .textarea-wrap textarea {
+    display: block;
+    width: 100%;
+    padding-right: 30px;
+  }
+  .resize-handle {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 24px;
+    cursor: ns-resize;
+    touch-action: none;
+  }
+  .resize-handle::before {
+    content: '↕';
+  }
+  .resize-handle:active,
+  .resize-handle:focus-visible {
+    color: var(--text);
+  }
+  /* ヒント表示ボタンとポップオーバー */
+  .head-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .info-wrap {
+    display: inline-flex;
+  }
+  .info-btn {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--card-border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+    cursor: pointer;
+  }
+  .info-btn[aria-expanded="true"] {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .info-hint[hidden] {
+    display: none;
+  }
+  .info-hint {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 20;
+    display: block;
+    width: min(280px, calc(100vw - 40px));
+    margin: 0;
+    padding: 8px 10px;
+    font-size: 12px;
+    color: var(--text);
+    background: #0d131b;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+  input:focus, select:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  .row .field { flex: 1; margin-bottom: 0; }
+  .time-inputs {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  .time-inputs .field { flex: 1; margin-bottom: 0; }
+  .time-inputs .sep {
+    font-size: 22px;
+    font-weight: 700;
+    padding-bottom: 10px;
+    color: var(--muted);
+  }
+  /* 単位（時・分・秒）を枠の中に薄く表示する */
+  .unit-input {
+    position: relative;
+  }
+  .unit-input .unit {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: var(--muted);
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  .unit-input input {
+    padding-right: 28px;
+  }
+
+  /* クイック調整ボタン */
+  .quick-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .quick-btn {
+    appearance: none;
+    border: 1px solid var(--card-border);
+    background: #0d131b;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 10px 8px;
+    min-height: 48px;
+    cursor: pointer;
+  }
+  .quick-btn:active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .quick-btn.small {
+    padding: 6px 12px;
+    min-height: 36px;
+    font-size: 14px;
+  }
+  /* モードBのクイック調整は着弾タイミングボタンと同じ1行・同サイズにする */
+  .quick-label {
+    display: block;
+    font-size: 14px;
+    color: var(--muted);
+    margin: 0 0 4px;
+  }
+  .quick-row.tight {
+    gap: 6px;
+    margin-top: 0;
+  }
+  .quick-row.tight .quick-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 800;
+    border-radius: 10px;
+    padding: 8px 3px;
+    min-height: 48px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* モード切替 */
+  .mode-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .mode-btn {
+    flex: 1;
+    appearance: none;
+    border: 1px solid var(--card-border);
+    background: #0d131b;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 700;
+    border-radius: 10px;
+    padding: 12px 6px;
+    min-height: 48px;
+    cursor: pointer;
+  }
+  .mode-btn.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  /* モード切替パネル（両モードを同じセルに重ね、高さを常に揃える） */
+  .mode-panels {
+    display: grid;
+    /* 中身の min-content でトラックが広がらないようにする */
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mode-panels > .mode-panel {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  /* hidden でも display:none にせず非表示にして、レイアウト上の高さを保つ */
+  .mode-panels > .mode-panel[hidden] {
+    display: block;
+    visibility: hidden;
+  }
+
+  /* 着弾タイミングボタン（モードA） */
+  .impact-buttons {
+    display: flex;
+    gap: 6px;
+  }
+  .impact-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    appearance: none;
+    border: 1px solid var(--card-border);
+    background: #0d131b;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 800;
+    border-radius: 10px;
+    padding: 8px 4px;
+    min-height: 48px;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .impact-btn:active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .impact-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-config { margin-top: 10px; }
+  .btn-config summary {
+    font-size: 14px;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 4px 0;
+  }
+  .btn-config-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .btn-config-grid .field { margin-bottom: 0; }
+
+  /* プレイヤー行（2行コンパクト） */
+  .player-card {
+    background: #0d131b;
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+  .player-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .player-num {
+    flex: 0 0 auto;
+    min-width: 22px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 22px;
+    text-align: center;
+  }
+  .player-top input[data-field="name"] {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+  .player-remove {
+    flex: 0 0 auto;
+    appearance: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .player-remove:active { color: var(--danger); border-color: var(--danger); }
+  .player-bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .param {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .param > label {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .param input,
+  .param select {
+    min-height: 44px;
+    padding: 8px;
+  }
+  .player-bottom input[data-field="march"] { width: 60px; }
+  .player-bottom select[data-field="rally"] { width: 74px; }
+  .param-unit {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .param.tag { flex: 1 1 96px; }
+  .param.tag input {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 56px;
+  }
+
+  /* 結果 */
+  .result-list {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .result-item {
+    background: #0d131b;
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .result-item .r-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 4px;
+    word-break: break-all;
+  }
+  .result-item .r-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .result-item .r-label {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .result-item .r-main {
+    font-size: 22px;
+    font-weight: 800;
+  }
+  .result-item .r-sub {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .error-text {
+    color: var(--danger);
+    font-size: 14px;
+    min-height: 0;
+    margin: 2px 0 0;
+  }
+
+  /* チャット文の前後追加 */
+  .field-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .field-head label { margin-bottom: 0; }
+  .mini-copy-btn {
+    appearance: none;
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 6px 14px;
+    min-height: 44px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .mini-copy-btn:active { background: var(--accent-soft); }
+
+  /* メモ（自由テキストとコピー） */
+  .memo-card {
+    background: #0d131b;
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+  .memo-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .memo-title {
+    flex: 1 1 auto;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .memo-body {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .memo-body textarea {
+    min-height: 64px;
+  }
+  .memo-body .mini-copy-btn {
+    flex: 0 0 auto;
+    min-height: 64px;
+  }
+
+  /* チャット文プレビュー */
+  .preview-box {
+    background: #0d131b;
+    border: 1px dashed var(--card-border);
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 15px;
+    word-break: break-all;
+    white-space: pre-wrap;
+    min-height: 48px;
+    margin-bottom: 12px;
+  }
+  .preview-label {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  /* コピーボタン */
+  .copy-btn {
+    width: 100%;
+    appearance: none;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 800;
+    padding: 14px 16px;
+    min-height: 56px;
+    cursor: pointer;
+  }
+  .copy-btn:active {
+    background: var(--accent-press);
+    transform: translateY(1px);
+  }
+
+  /* トースト */
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--ok);
+    color: #06240c;
+    font-size: 16px;
+    font-weight: 800;
+    padding: 12px 22px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 99;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  #toast.error { background: var(--danger); color: #fff; }
+
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .add-btn {
+    width: 100%;
+    appearance: none;
+    border: 1px dashed var(--card-border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 10px;
+    padding: 12px;
+    min-height: 48px;
+    cursor: pointer;
+  }
+  .add-btn:active { border-color: var(--accent); color: var(--accent); }
+
+  /* 設定スロット */
+  .preset-list { display: grid; gap: 8px; }
+  .preset-empty { font-size: 14px; color: var(--muted); }
+  .preset-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #0d131b;
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .preset-info { flex: 1; min-width: 0; }
+  .preset-name {
+    font-size: 15px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .preset-meta { font-size: 12px; color: var(--muted); }
+  .preset-btn {
+    appearance: none;
+    border: 1px solid var(--card-border);
+    background: transparent;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 8px;
+    padding: 8px 12px;
+    min-height: 44px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .preset-btn.load { border-color: var(--accent); color: var(--accent); }
+  .preset-btn.overwrite { border-color: var(--warn); color: var(--warn); }
+  .preset-btn:active { opacity: 0.7; }
+  .save-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .save-row .field { margin-bottom: 0; }
+  .save-row .quick-btn { width: 100%; }
+</style>
+</head>
+<body>
+<main class="container">
+  <h1>集結シンクロタイマー</h1>
+  <p class="subtitle">複数メンバーの集結開始時刻を計算してチャット文をコピー</p>
+
+  <!-- 現在時刻時計 -->
+  <section class="card" aria-label="現在時刻">
+    <div class="clock-head">
+      <h2 style="margin:0">現在時刻</h2>
+      <div class="tz-toggle" role="group" aria-label="基準タイムゾーン切替">
+        <button type="button" id="tzJst" class="tz-btn active" aria-pressed="true">JST</button>
+        <button type="button" id="tzUtc" class="tz-btn" aria-pressed="false">UTC</button>
+      </div>
+    </div>
+    <div class="clock-row primary" id="rowJst">
+      <span class="clock-label"><span class="clock-tz">JST</span><span class="clock-note">日本時間</span></span>
+      <span class="clock-time" id="clockJst">--:--:--</span>
+    </div>
+    <div class="clock-row" id="rowUtc">
+      <span class="clock-label"><span class="clock-tz">UTC</span><span class="clock-note">ゲーム時間</span></span>
+      <span class="clock-time" id="clockUtc">--:--:--</span>
+    </div>
+    <div class="clock-date" id="clockDate"></div>
+  </section>
+
+  <!-- 計算モード -->
+  <section class="card" aria-label="計算モード">
+    <h2>計算モード</h2>
+    <div class="mode-tabs" role="group" aria-label="計算モード切替">
+      <button type="button" id="modeA" class="mode-btn active" aria-pressed="true">A: 現在時刻から</button>
+      <button type="button" id="modeB" class="mode-btn" aria-pressed="false">B: 着弾時刻から</button>
+    </div>
+
+    <!-- モード切替パネル（両モードで高さを揃える） -->
+    <div class="mode-panels">
+      <!-- モードA: 現在時刻から算出（デフォルト） -->
+      <div id="panelA" class="mode-panel">
+      <div class="field" style="margin-bottom:0">
+        <label>着弾タイミング（押すと計算してコピー）</label>
+        <div class="impact-buttons" id="impactButtons" role="group" aria-label="着弾タイミング"></div>
+        <p class="hint">「6分+」は6分以上先で秒が00または30のキリの良い時刻を計算してコピーします。</p>
+      </div>
+      <details class="btn-config">
+        <summary>ボタンの秒数を変更</summary>
+        <div class="btn-config-grid">
+          <div class="field">
+            <label for="btnSec1">ボタン2（秒）</label>
+            <input type="text" id="btnSec1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="btnSec2">ボタン3（秒）</label>
+            <input type="text" id="btnSec2" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="btnSec3">ボタン4（秒）</label>
+            <input type="text" id="btnSec3" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="btnSec4">ボタン5（秒）</label>
+            <input type="text" id="btnSec4" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+          </div>
+        </div>
+        <p class="hint" id="btnConfigHint"></p>
+      </details>
+    </div>
+
+      <!-- モードB: 着弾時刻から逆算 -->
+      <div id="panelB" class="mode-panel" hidden>
+        <div class="field" style="margin-bottom:6px">
+          <label id="targetLabel">目標の着弾時刻</label>
+          <div class="time-inputs" role="group" aria-labelledby="targetLabel">
+            <div class="field">
+              <div class="unit-input">
+                <input type="text" id="targetH" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="2" value="00" aria-label="時">
+                <span class="unit" aria-hidden="true">時</span>
+              </div>
+            </div>
+            <span class="sep">:</span>
+            <div class="field">
+              <div class="unit-input">
+                <input type="text" id="targetM" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="2" value="00" aria-label="分">
+                <span class="unit" aria-hidden="true">分</span>
+              </div>
+            </div>
+            <span class="sep">:</span>
+            <div class="field">
+              <div class="unit-input">
+                <input type="text" id="targetS" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="2" value="00" aria-label="秒">
+                <span class="unit" aria-hidden="true">秒</span>
+              </div>
+            </div>
+          </div>
+          <span class="quick-label">着弾時刻のクイック調整</span>
+          <div class="quick-row tight" aria-label="目標時刻のクイック調整">
+            <button type="button" class="quick-btn" data-target-delta="5">+5秒</button>
+            <button type="button" class="quick-btn" data-target-delta="10">+10秒</button>
+            <button type="button" class="quick-btn" data-target-delta="30">+30秒</button>
+            <button type="button" class="quick-btn" data-target-delta="60">+1分</button>
+            <button type="button" class="quick-btn" id="targetNow">Now</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- チャット文（計算モードの直下に配置） -->
+  <section class="card" aria-label="チャット文">
+    <h2>チャット文</h2>
+
+    <div class="field">
+      <div class="field-head">
+        <label for="chatPrefix">冒頭に追加（prefix）</label>
+        <span class="head-tools">
+          <span class="info-wrap">
+            <button type="button" class="info-btn" aria-expanded="false" aria-controls="hintResize" aria-label="ヒントを表示">i</button>
+            <span class="info-hint" id="hintResize" role="tooltip" hidden>右下のハンドル（↕）をドラッグすると縦幅を変更できます。入力内容に応じて高さは自動で伸びます。</span>
+          </span>
+          <button type="button" class="mini-copy-btn" id="copyPrefixBtn">コピー</button>
+        </span>
+      <div class="textarea-wrap">
+        <textarea id="chatPrefix" rows="2" maxlength="500" placeholder="例: 集結をお願いします"></textarea>
+        <button type="button" class="resize-handle" aria-controls="chatPrefix" aria-label="テキストエリアの高さを変更"></button>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-head">
+        <label for="chatSuffix">末尾に追加（suffix）</label>
+        <button type="button" class="mini-copy-btn" id="copySuffixBtn">コピー</button>
+      </div>
+      <div class="textarea-wrap">
+        <textarea id="chatSuffix" rows="2" maxlength="500" placeholder="例: よろしくお願いします"></textarea>
+        <button type="button" class="resize-handle" aria-controls="chatSuffix" aria-label="テキストエリアの高さを変更"></button>
+      </div>
+    </div>
+
+    <p class="hint">追加テキストはプレビューとコピー文の前後に1回ずつ付きます（各500文字まで）。</p>
+
+    <div class="preview-label">チャット用テキスト（プレビュー）</div>
+    <div class="preview-box" id="chatPreview"></div>
+
+    <button type="button" class="copy-btn" id="copyBtn">チャット用テキストをコピー</button>
+    <p class="hint">コピーはボタンを押した瞬間に同期的に実行するため、iOS Safari でもブロックされません。</p>
+  </section>
+
+  <!-- メモ -->
+  <section class="card" aria-label="メモ">
+    <div class="field-head">
+      <h2 style="margin:0">メモ（最大10件）</h2>
+      <span class="head-tools">
+        <span class="info-wrap">
+          <button type="button" class="info-btn" aria-expanded="false" aria-controls="hintMemo" aria-label="ヒントを表示">i</button>
+          <span class="info-hint" id="hintMemo" role="tooltip" hidden>右下のハンドル（↕）をドラッグすると縦幅を変更できます。入力内容に応じて高さは自動で伸びます。</span>
+        </span>
+      </span>
+    </div>
+    <div id="memosContainer"></div>
+    <button type="button" class="add-btn" id="addMemoBtn">＋ メモを追加</button>
+    <p class="hint">メモは1〜10件、各500文字まで保存できます。「コピー」でそのメモの本文だけをコピーします。</p>
+  </section>
+
+  <!-- プレイヤー一覧 -->
+  <section class="card" aria-label="プレイヤー一覧">
+    <h2>プレイヤー（最大5人）</h2>
+    <div id="playersContainer"></div>
+    <button type="button" class="add-btn" id="addPlayerBtn">＋ プレイヤーを追加</button>
+    <div class="quick-row" aria-label="行軍時間のクイック調整（最後に触った入力欄に適用）">
+      <button type="button" class="quick-btn small" data-march-delta="5">+5秒</button>
+      <button type="button" class="quick-btn small" data-march-delta="10">+10秒</button>
+      <button type="button" class="quick-btn small" data-march-delta="30">+30秒</button>
+      <button type="button" class="quick-btn small" data-march-delta="60">+1分</button>
+    </div>
+    <p class="hint">行軍時間のクイック調整は、最後にフォーカスした行軍時間入力欄に適用されます。</p>
+  </section>
+
+  <!-- 設定スロット -->
+  <section class="card" aria-label="設定スロット">
+    <h2>設定スロット（最大5件）</h2>
+    <div class="preset-list" id="presetList"></div>
+    <div class="save-row">
+      <div class="field">
+        <label for="presetName">設定名（任意）</label>
+        <input type="text" id="presetName" autocomplete="off" maxlength="20" placeholder="例: 5分集結A">
+      </div>
+      <button type="button" class="quick-btn" id="savePresetBtn">現在の設定を保存</button>
+    </div>
+    <p class="hint">保存できるのは5件までです。「上書き」で既存の設定を現在の内容に置き換えられます（設定名は維持）。読み込むと現在の入力内容が置き換わります。</p>
+  </section>
+
+  <!-- 結果 -->
+  <section class="card" aria-label="計算結果">
+    <h2>計算結果</h2>
+    <div class="result-list" id="resultList"></div>
+    <p class="error-text" id="resultError" role="alert"></p>
+  </section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var LS_KEY = 'wos_rally_sync_v1';
+  var PRESET_KEY = 'wos_rally_sync_presets_v1';
+  var MAX_PLAYERS = 5;
+  var MAX_PRESETS = 5;
+  var MAX_MEMOS = 10;
+  var MEMO_MAX_LEN = 500;
+
+  function $(id) { return document.getElementById(id); }
+  var el = {
+    tzUtc: $('tzUtc'), tzJst: $('tzJst'),
+    rowUtc: $('rowUtc'), rowJst: $('rowJst'),
+    clockUtc: $('clockUtc'), clockJst: $('clockJst'), clockDate: $('clockDate'),
+    modeA: $('modeA'), modeB: $('modeB'),
+    panelA: $('panelA'), panelB: $('panelB'),
+    targetH: $('targetH'), targetM: $('targetM'), targetS: $('targetS'),
+    targetNow: $('targetNow'),
+    impactButtons: $('impactButtons'),
+    btnSec1: $('btnSec1'), btnSec2: $('btnSec2'), btnSec3: $('btnSec3'), btnSec4: $('btnSec4'),
+    btnConfigHint: $('btnConfigHint'),
+    resultError: $('resultError'),
+    resultList: $('resultList'),
+    chatPreview: $('chatPreview'),
+    chatPrefix: $('chatPrefix'), chatSuffix: $('chatSuffix'),
+    copyPrefixBtn: $('copyPrefixBtn'), copySuffixBtn: $('copySuffixBtn'),
+    copyBtn: $('copyBtn'),
+    toast: $('toast'),
+    playersContainer: $('playersContainer'),
+    addPlayerBtn: $('addPlayerBtn'),
+    memosContainer: $('memosContainer'),
+    addMemoBtn: $('addMemoBtn'),
+    presetList: $('presetList'),
+    presetName: $('presetName'),
+    savePresetBtn: $('savePresetBtn')
+  };
+
+  // 状態
+  var state = {
+    tz: 'JST',
+    mode: 'A',
+    targetH: 0, targetM: 0, targetS: 0,
+    round: true,
+    delay: 0,
+    buttonSeconds: [600, 610, 620, 630],
+    prefix: '',
+    suffix: '',
+    memos: [''],
+    players: []
+  };
+
+  // 最後にフォーカスした行軍時間入力欄
+  var lastMarchInput = null;
+
+  // 保存済み設定プリセット（最大5件）
+  var presets = [];
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function tzOffsetMin(tz) { return tz === 'JST' ? 540 : 0; }
+
+  function partsInTz(ms, tz) {
+    var d = new Date(ms + tzOffsetMin(tz) * 60000);
+    return {
+      y: d.getUTCFullYear(), mo: d.getUTCMonth(), day: d.getUTCDate(),
+      h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds()
+    };
+  }
+
+  function fmtHMS(ms, tz) {
+    var p = partsInTz(ms, tz);
+    return pad(p.h) + ':' + pad(p.m) + ':' + pad(p.s);
+  }
+
+  function fmtDate(ms, tz) {
+    var p = partsInTz(ms, tz);
+    return p.y + '-' + pad(p.mo + 1) + '-' + pad(p.day);
+  }
+
+  function clampInt(v, min, max) {
+    var n = parseInt(String(v).replace(/[^0-9-]/g, ''), 10);
+    if (isNaN(n)) return min;
+    return Math.min(Math.max(n, min), max);
+  }
+
+  // プレイヤー配列を検証して整える
+  function sanitizePlayers(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.map(function (p) {
+      return {
+        name: typeof p.name === 'string' ? p.name : '',
+        march: (typeof p.march === 'number' && p.march >= 0) ? p.march : 60,
+        rally: [5, 10].indexOf(p.rally) !== -1 ? p.rally : 5,
+        tag: typeof p.tag === 'string' ? p.tag : ''
+      };
+    }).slice(0, MAX_PLAYERS);
+  }
+
+  // メモ配列を検証して整える（1〜10件・各500文字）
+  function sanitizeMemos(arr) {
+    if (!Array.isArray(arr)) return [''];
+    var out = arr.slice(0, MAX_MEMOS).map(function (m) {
+      return typeof m === 'string' ? m.slice(0, MEMO_MAX_LEN) : '';
+    });
+    if (out.length === 0) out.push('');
+    return out;
+  }
+
+  // カスタムボタンの秒数を検証して整える（4件・最低300秒）
+  function sanitizeButtonSeconds(arr) {
+    var defaults = [600, 610, 620, 630];
+    var out = [];
+    for (var i = 0; i < 4; i++) {
+      var v = defaults[i];
+      if (Array.isArray(arr) && typeof arr[i] === 'number') {
+        v = clampInt(arr[i], 300, 86400 * 30);
+      }
+      out.push(v);
+    }
+    return out;
+  }
+
+  // 選択状態を整える（丸めボタンが有効なら delay は使わない）
+  function normalizeDelaySelection() {
+    if (state.round) {
+      state.delay = 0;
+      return;
+    }
+    if (state.delay <= 0 || state.buttonSeconds.indexOf(state.delay) === -1) {
+      state.round = true;
+      state.delay = 0;
+    }
+  }
+
+  // localStorage 読み込み
+  function loadSettings() {
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (data.tz === 'JST' || data.tz === 'UTC') state.tz = data.tz;
+      if (data.mode === 'A' || data.mode === 'B') state.mode = data.mode;
+      if (typeof data.targetH === 'number') state.targetH = data.targetH;
+      if (typeof data.targetM === 'number') state.targetM = data.targetM;
+      if (typeof data.targetS === 'number') state.targetS = data.targetS;
+      if (typeof data.delay === 'number') state.delay = data.delay;
+      if (typeof data.round === 'boolean') {
+        state.round = data.round;
+      } else {
+        // 旧データでは delay 0 が即時だったため、丸めボタンとして引き継ぐ
+        state.round = (state.delay === 0);
+      }
+      if (typeof data.prefix === 'string') state.prefix = data.prefix.slice(0, 500);
+      if (typeof data.suffix === 'string') state.suffix = data.suffix.slice(0, 500);
+      if (Array.isArray(data.memos)) state.memos = sanitizeMemos(data.memos);
+      if (Array.isArray(data.buttonSeconds)) state.buttonSeconds = sanitizeButtonSeconds(data.buttonSeconds);
+      if (Array.isArray(data.players)) state.players = sanitizePlayers(data.players);
+      normalizeDelaySelection();
+    } catch (e) { /* 壊れた保存データは無視する */ }
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({
+        tz: state.tz,
+        mode: state.mode,
+        targetH: state.targetH, targetM: state.targetM, targetS: state.targetS,
+        round: state.round,
+        delay: state.delay,
+        buttonSeconds: state.buttonSeconds,
+        prefix: state.prefix,
+        suffix: state.suffix,
+        memos: state.memos,
+        players: state.players
+      }));
+    } catch (e) { /* 保存失敗でも操作を続行する */ }
+  }
+
+  // 設定プリセットを localStorage から読み込む
+  function loadPresets() {
+    try {
+      var raw = localStorage.getItem(PRESET_KEY);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (!Array.isArray(data)) return;
+      presets = data.slice(0, MAX_PRESETS).map(function (p) {
+        return {
+          label: typeof p.label === 'string' ? p.label : '設定',
+          savedAt: typeof p.savedAt === 'number' ? p.savedAt : Date.now(),
+          tz: p.tz === 'UTC' ? 'UTC' : 'JST',
+          mode: p.mode === 'B' ? 'B' : 'A',
+          targetH: clampInt(p.targetH, 0, 23),
+          targetM: clampInt(p.targetM, 0, 59),
+          targetS: clampInt(p.targetS, 0, 59),
+          // 旧プリセットに round が無い場合は delay 0（旧即時）を丸めとして扱う
+          round: typeof p.round === 'boolean' ? p.round : (clampInt(p.delay, 0, 86400 * 30) === 0),
+          delay: clampInt(p.delay, 0, 86400 * 30),
+          // 旧プリセットにはボタン秒数が無いため、その場合は null として現状維持する
+          buttonSeconds: Array.isArray(p.buttonSeconds) ? sanitizeButtonSeconds(p.buttonSeconds) : null,
+          prefix: typeof p.prefix === 'string' ? p.prefix.slice(0, 500) : '',
+          suffix: typeof p.suffix === 'string' ? p.suffix.slice(0, 500) : '',
+          // 旧プリセットにはメモが無いため、その場合は null として現状維持する
+          memos: Array.isArray(p.memos) ? sanitizeMemos(p.memos) : null,
+          players: sanitizePlayers(p.players)
+        };
+      });
+    } catch (e) { /* 壊れた保存データは無視する */ }
+  }
+
+  function savePresets() {
+    try {
+      localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
+    } catch (e) { /* 保存失敗でも操作を続行する */ }
+  }
+
+  // 設定プリセット一覧を描画する
+  function renderPresets() {
+    el.presetList.textContent = '';
+    if (presets.length === 0) {
+      var empty = document.createElement('div');
+      empty.className = 'preset-empty';
+      empty.textContent = '保存された設定はありません';
+      el.presetList.appendChild(empty);
+    }
+    presets.forEach(function (pr, idx) {
+      var item = document.createElement('div');
+      item.className = 'preset-item';
+
+      var info = document.createElement('div');
+      info.className = 'preset-info';
+      var nameEl = document.createElement('div');
+      nameEl.className = 'preset-name';
+      nameEl.textContent = pr.label;
+      info.appendChild(nameEl);
+      var meta = document.createElement('div');
+      meta.className = 'preset-meta';
+      meta.textContent = fmtDate(pr.savedAt, pr.tz) + ' 保存 / プレイヤー' + pr.players.length + '人';
+      info.appendChild(meta);
+      item.appendChild(info);
+
+      var owBtn = document.createElement('button');
+      owBtn.type = 'button';
+      owBtn.className = 'preset-btn overwrite';
+      owBtn.textContent = '上書き';
+      owBtn.setAttribute('aria-label', pr.label + 'を現在の設定で上書き');
+      owBtn.addEventListener('click', function () { overwritePreset(idx); });
+      item.appendChild(owBtn);
+
+      var loadBtn = document.createElement('button');
+      loadBtn.type = 'button';
+      loadBtn.className = 'preset-btn load';
+      loadBtn.textContent = '読込';
+      loadBtn.addEventListener('click', function () { loadPreset(idx); });
+      item.appendChild(loadBtn);
+
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'preset-btn';
+      delBtn.textContent = '削除';
+      delBtn.addEventListener('click', function () { deletePreset(idx); });
+      item.appendChild(delBtn);
+
+      el.presetList.appendChild(item);
+    });
+
+    var full = presets.length >= MAX_PRESETS;
+    el.savePresetBtn.disabled = full;
+    el.savePresetBtn.style.opacity = full ? '0.5' : '1';
+  }
+
+  // 現在の設定からプリセット用のスナップショットを作る
+  function buildPresetSnapshot() {
+    return {
+      tz: state.tz,
+      mode: state.mode,
+      targetH: state.targetH, targetM: state.targetM, targetS: state.targetS,
+      round: state.round,
+      delay: state.delay,
+      buttonSeconds: state.buttonSeconds.slice(),
+      prefix: state.prefix,
+      suffix: state.suffix,
+      memos: state.memos.slice(),
+      players: state.players.map(function (p) {
+        return { name: p.name, march: p.march, rally: p.rally, tag: p.tag };
+      })
+    };
+  }
+
+  // 現在の設定をプリセットとして保存する
+  function saveCurrentPreset() {
+    readInputs();
+    if (presets.length >= MAX_PRESETS) {
+      showToast('保存できるのは5件までです', true);
+      return;
+    }
+    var label = el.presetName.value.trim();
+    if (!label) label = '設定' + (presets.length + 1);
+    var snapshot = buildPresetSnapshot();
+    snapshot.label = label.slice(0, 20);
+    snapshot.savedAt = Date.now();
+    presets.push(snapshot);
+    savePresets();
+    renderPresets();
+    el.presetName.value = '';
+    showToast('設定を保存しました');
+  }
+
+  // 既存のプリセットを現在の設定で上書きする（設定名は維持する）
+  function overwritePreset(idx) {
+    var pr = presets[idx];
+    if (!pr) return;
+    readInputs();
+    var snapshot = buildPresetSnapshot();
+    Object.keys(snapshot).forEach(function (key) {
+      pr[key] = snapshot[key];
+    });
+    pr.savedAt = Date.now();
+    savePresets();
+    renderPresets();
+    showToast('設定を上書きしました');
+  }
+
+  // プリセットを読み込む
+  function loadPreset(idx) {
+    var pr = presets[idx];
+    if (!pr) return;
+    state.tz = pr.tz;
+    state.mode = pr.mode;
+    state.targetH = pr.targetH;
+    state.targetM = pr.targetM;
+    state.targetS = pr.targetS;
+    state.round = pr.round === true;
+    state.delay = pr.delay;
+    // プリセットにボタン秒数が含まれる場合のみ適用する（旧プリセットは現状維持）
+    if (Array.isArray(pr.buttonSeconds)) state.buttonSeconds = pr.buttonSeconds.slice();
+    state.prefix = pr.prefix || '';
+    state.suffix = pr.suffix || '';
+    // メモが含まれるプリセットのみ適用する（旧プリセットは現状維持）
+    if (Array.isArray(pr.memos)) state.memos = sanitizeMemos(pr.memos);
+    state.players = sanitizePlayers(pr.players);
+    if (state.players.length === 0) {
+      state.players.push({ name: '', march: 60, rally: 5, tag: '' });
+    }
+    normalizeDelaySelection();
+    syncUiFromState();
+    syncButtonConfigValues();
+    renderImpactButtons();
+    compute();
+    showToast('設定を読み込みました');
+  }
+
+  // プリセットを削除する
+  function deletePreset(idx) {
+    if (!presets[idx]) return;
+    presets.splice(idx, 1);
+    savePresets();
+    renderPresets();
+    showToast('設定を削除しました');
+  }
+
+  // 目標時刻をエポックmsに変換する（12時間以上前なら翌日とみなす）
+  function parseTargetTime(h, m, s, tz, nowMs) {
+    var off = tzOffsetMin(tz) * 60000;
+    var nowInTz = new Date(nowMs + off);
+    var candidate = Date.UTC(
+      nowInTz.getUTCFullYear(), nowInTz.getUTCMonth(), nowInTz.getUTCDate(),
+      h, m, s
+    ) - off;
+    if (candidate < nowMs - 12 * 3600 * 1000) candidate += 86400000;
+    return candidate;
+  }
+
+  // 入力値を状態に反映する
+  function readInputs() {
+    state.targetH = clampInt(el.targetH.value, 0, 23);
+    state.targetM = clampInt(el.targetM.value, 0, 59);
+    state.targetS = clampInt(el.targetS.value, 0, 59);
+    // チャット文の前後に追加するテキスト
+    state.prefix = el.chatPrefix.value.slice(0, 500);
+    state.suffix = el.chatSuffix.value.slice(0, 500);
+    // プレイヤー行の入力を状態へ反映する
+    var cards = el.playersContainer.querySelectorAll('.player-card');
+    cards.forEach(function (card, idx) {
+      if (!state.players[idx]) return;
+      var nameEl = card.querySelector('[data-field="name"]');
+      var marchEl = card.querySelector('[data-field="march"]');
+      var rallyEl = card.querySelector('[data-field="rally"]');
+      var tagEl = card.querySelector('[data-field="tag"]');
+      state.players[idx].name = nameEl.value.trim();
+      state.players[idx].march = clampInt(marchEl.value, 0, 86400 * 30);
+      state.players[idx].rally = parseInt(rallyEl.value, 10) || 5;
+      state.players[idx].tag = tagEl.value.trim();
+    });
+    // メモ欄の入力を状態へ反映する
+    var memoInputs = el.memosContainer.querySelectorAll('textarea');
+    state.memos = Array.prototype.map.call(memoInputs, function (ta) {
+      return ta.value.slice(0, MEMO_MAX_LEN);
+    });
+    if (state.memos.length === 0) state.memos = [''];
+  }
+
+  function writeInputs() {
+    el.targetH.value = pad(state.targetH);
+    el.targetM.value = pad(state.targetM);
+    el.targetS.value = pad(state.targetS);
+  }
+
+  // プレイヤー行を描画する（2行コンパクトレイアウト）
+  function renderPlayers() {
+    el.playersContainer.textContent = '';
+    // 再描画で入力欄が作り直されるため、参照をリセットする
+    lastMarchInput = null;
+    state.players.forEach(function (p, idx) {
+      var card = document.createElement('div');
+      card.className = 'player-card';
+      card.setAttribute('data-index', String(idx));
+
+      // 1行目: 番号・名前・削除
+      var top = document.createElement('div');
+      top.className = 'player-top';
+
+      var num = document.createElement('span');
+      num.className = 'player-num';
+      num.textContent = String(idx + 1);
+      num.setAttribute('aria-hidden', 'true');
+      top.appendChild(num);
+
+      var nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.setAttribute('data-field', 'name');
+      nameInput.setAttribute('aria-label', 'プレイヤー' + (idx + 1) + 'の名前');
+      nameInput.autocomplete = 'off';
+      nameInput.maxLength = 20;
+      nameInput.value = p.name;
+      nameInput.placeholder = '名前';
+      top.appendChild(nameInput);
+
+      var removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'player-remove';
+      removeBtn.textContent = '×';
+      removeBtn.setAttribute('aria-label', 'プレイヤー' + (idx + 1) + 'を削除');
+      removeBtn.addEventListener('click', function () {
+        state.players.splice(idx, 1);
+        renderPlayers();
+        compute();
+      });
+      top.appendChild(removeBtn);
+      card.appendChild(top);
+
+      // 2行目: 行軍時間・集結時間・同盟タグ
+      var bottom = document.createElement('div');
+      bottom.className = 'player-bottom';
+
+      // 行軍時間
+      var marchGroup = document.createElement('div');
+      marchGroup.className = 'param';
+      var marchLabel = document.createElement('label');
+      marchLabel.htmlFor = 'player-march-' + idx;
+      marchLabel.textContent = '行軍';
+      marchGroup.appendChild(marchLabel);
+      var marchInput = document.createElement('input');
+      marchInput.type = 'text';
+      marchInput.id = 'player-march-' + idx;
+      marchInput.setAttribute('data-field', 'march');
+      marchInput.inputMode = 'numeric';
+      marchInput.pattern = '[0-9]*';
+      marchInput.autocomplete = 'off';
+      marchInput.value = String(p.march);
+      marchInput.addEventListener('focus', function () { lastMarchInput = marchInput; });
+      marchGroup.appendChild(marchInput);
+      var unit = document.createElement('span');
+      unit.className = 'param-unit';
+      unit.textContent = '秒';
+      marchGroup.appendChild(unit);
+      bottom.appendChild(marchGroup);
+
+      // 集結時間
+      var rallyGroup = document.createElement('div');
+      rallyGroup.className = 'param';
+      var rallyLabel = document.createElement('label');
+      rallyLabel.htmlFor = 'player-rally-' + idx;
+      rallyLabel.textContent = '集結';
+      rallyGroup.appendChild(rallyLabel);
+      var rallySelect = document.createElement('select');
+      rallySelect.id = 'player-rally-' + idx;
+      rallySelect.setAttribute('data-field', 'rally');
+      [5, 10].forEach(function (v) {
+        var opt = document.createElement('option');
+        opt.value = String(v);
+        opt.textContent = v + '分';
+        if (v === p.rally) opt.selected = true;
+        rallySelect.appendChild(opt);
+      });
+      rallyGroup.appendChild(rallySelect);
+      bottom.appendChild(rallyGroup);
+
+      // 同盟タグ
+      var tagGroup = document.createElement('div');
+      tagGroup.className = 'param tag';
+      var tagLabel = document.createElement('label');
+      tagLabel.htmlFor = 'player-tag-' + idx;
+      tagLabel.textContent = 'タグ';
+      tagGroup.appendChild(tagLabel);
+      var tagInput = document.createElement('input');
+      tagInput.type = 'text';
+      tagInput.id = 'player-tag-' + idx;
+      tagInput.setAttribute('data-field', 'tag');
+      tagInput.autocomplete = 'off';
+      tagInput.maxLength = 10;
+      tagInput.value = p.tag;
+      tagInput.placeholder = '任意';
+      tagGroup.appendChild(tagInput);
+      bottom.appendChild(tagGroup);
+
+      card.appendChild(bottom);
+
+      // 入力変更で再計算
+      card.querySelectorAll('input, select').forEach(function (inp) {
+        inp.addEventListener('input', compute);
+        inp.addEventListener('change', compute);
+      });
+
+      el.playersContainer.appendChild(card);
+    });
+
+    // 追加ボタンの有効/無効
+    el.addPlayerBtn.disabled = state.players.length >= MAX_PLAYERS;
+    el.addPlayerBtn.style.opacity = state.players.length >= MAX_PLAYERS ? '0.5' : '1';
+  }
+
+  // メモ欄を描画する（1〜10件、各500文字）
+  function renderMemos() {
+    el.memosContainer.textContent = '';
+    state.memos.forEach(function (text, idx) {
+      var card = document.createElement('div');
+      card.className = 'memo-card';
+      card.setAttribute('data-index', String(idx));
+
+      // 1行目: 番号・見出し・削除
+      var top = document.createElement('div');
+      top.className = 'memo-top';
+
+      var num = document.createElement('span');
+      num.className = 'player-num';
+      num.textContent = String(idx + 1);
+      num.setAttribute('aria-hidden', 'true');
+      top.appendChild(num);
+
+      var title = document.createElement('span');
+      title.className = 'memo-title';
+      title.textContent = 'メモ' + (idx + 1);
+      top.appendChild(title);
+
+      var removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'player-remove';
+      removeBtn.textContent = '×';
+      removeBtn.setAttribute('aria-label', 'メモ' + (idx + 1) + 'を削除');
+      // 1件未満にはできないため、最後の1件は削除不可にする
+      removeBtn.disabled = state.memos.length <= 1;
+      removeBtn.style.opacity = state.memos.length <= 1 ? '0.4' : '1';
+      removeBtn.addEventListener('click', function () {
+        if (state.memos.length <= 1) return;
+        state.memos.splice(idx, 1);
+        renderMemos();
+        saveSettings();
+      });
+      top.appendChild(removeBtn);
+      card.appendChild(top);
+
+      // 2行目: 本文とコピーボタン
+      var body = document.createElement('div');
+      body.className = 'memo-body';
+
+      var ta = document.createElement('textarea');
+      ta.id = 'memo-' + idx;
+      ta.rows = 2;
+      ta.maxLength = MEMO_MAX_LEN;
+      ta.value = text;
+      ta.placeholder = 'コピーしたい文章を入力';
+      ta.setAttribute('aria-label', 'メモ' + (idx + 1));
+      ta.addEventListener('input', function () {
+        state.memos[idx] = ta.value.slice(0, MEMO_MAX_LEN);
+        autoResize(ta);
+        saveSettings();
+      });
+
+      // 自前リサイズハンドル（縦幅のみ）
+      var wrap = document.createElement('div');
+      wrap.className = 'textarea-wrap';
+      var handle = document.createElement('button');
+      handle.type = 'button';
+      handle.className = 'resize-handle';
+      handle.setAttribute('aria-controls', ta.id);
+      handle.setAttribute('aria-label', 'メモ' + (idx + 1) + 'の高さを変更');
+      wrap.appendChild(ta);
+      wrap.appendChild(handle);
+      body.appendChild(wrap);
+
+      var copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'mini-copy-btn';
+      copyBtn.textContent = 'コピー';
+      copyBtn.setAttribute('aria-label', 'メモ' + (idx + 1) + 'をコピー');
+      copyBtn.addEventListener('click', function () {
+        var value = ta.value.trim();
+        if (!value) {
+          showToast('メモ' + (idx + 1) + 'が空です', true);
+          return;
+        }
+        // クリックイベント内で同期的にコピーする
+        copyTextToClipboard(value);
+      });
+      body.appendChild(copyBtn);
+
+      card.appendChild(body);
+      el.memosContainer.appendChild(card);
+    });
+
+    var full = state.memos.length >= MAX_MEMOS;
+    el.addMemoBtn.disabled = full;
+    el.addMemoBtn.style.opacity = full ? '0.5' : '1';
+    autoResizeAll();
+  }
+
+  // 現在のプレイヤー構成で、集結開始が過去にならない最小秒数を求める
+  function requiredMinSeconds() {
+    var min = 300; // 絶対的な下限
+    state.players.forEach(function (p) {
+      var need = p.march + p.rally * 60;
+      if (need > min) min = need;
+    });
+    return min;
+  }
+
+  // 秒数をボタン用の短い表記にする
+  function formatDelay(sec) {
+    if (sec >= 60 && sec % 60 === 0) return (sec / 60) + '分';
+    if (sec >= 60) return Math.floor(sec / 60) + '分' + (sec % 60) + '秒';
+    return sec + '秒';
+  }
+
+  // カスタムボタンの入力欄の下限とヒントを更新する
+  function updateButtonConfigMin() {
+    var min = requiredMinSeconds();
+    [el.btnSec1, el.btnSec2, el.btnSec3, el.btnSec4].forEach(function (inp) {
+      inp.setAttribute('min', String(min));
+    });
+    el.btnConfigHint.textContent = '現在の構成での最小: ' + min + '秒（集結開始が過去にならない下限）。';
+  }
+
+  // カスタムボタンの入力欄へ状態を反映する
+  function syncButtonConfigValues() {
+    el.btnSec1.value = String(state.buttonSeconds[0]);
+    el.btnSec2.value = String(state.buttonSeconds[1]);
+    el.btnSec3.value = String(state.buttonSeconds[2]);
+    el.btnSec4.value = String(state.buttonSeconds[3]);
+    updateButtonConfigMin();
+  }
+
+  // モードAの着弾タイミングボタンを描画する
+  function renderImpactButtons() {
+    el.impactButtons.textContent = '';
+
+    // 先頭: 6分以上先で秒が00/30のキリの良い時刻
+    var roundBtn = document.createElement('button');
+    roundBtn.type = 'button';
+    roundBtn.className = 'impact-btn';
+    roundBtn.setAttribute('data-round', '1');
+    roundBtn.textContent = '6分+';
+    roundBtn.title = '6分以上先の0秒または30秒のキリの良い時刻';
+    roundBtn.setAttribute('aria-label', '6分以上先の0秒または30秒のキリの良い時刻で計算してコピー');
+    roundBtn.addEventListener('click', handleRoundButton);
+    el.impactButtons.appendChild(roundBtn);
+
+    state.buttonSeconds.forEach(function (v) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'impact-btn';
+      btn.setAttribute('data-delay', String(v));
+      btn.textContent = formatDelay(v);
+      // 秒数変更時は data-delay だけを更新するため、閉包の古い値ではなく属性から読む
+      btn.addEventListener('click', function () {
+        handleImpactButton(parseInt(btn.getAttribute('data-delay'), 10) || 0);
+      });
+      el.impactButtons.appendChild(btn);
+    });
+    updateActiveImpactButton();
+  }
+
+  // 選択中の着弾タイミングボタンを強調する
+  function updateActiveImpactButton() {
+    var btns = el.impactButtons.querySelectorAll('.impact-btn');
+    Array.prototype.forEach.call(btns, function (btn) {
+      if (btn.hasAttribute('data-round')) {
+        btn.classList.toggle('active', state.round);
+      } else {
+        btn.classList.toggle('active', !state.round && parseInt(btn.getAttribute('data-delay'), 10) === state.delay);
+      }
+    });
+  }
+
+  // カスタムボタンの秒数変更を反映する
+  function handleButtonSecondsInput(idx, input) {
+    readInputs();
+    var min = requiredMinSeconds();
+    var raw = parseInt(String(input.value).replace(/[^0-9-]/g, ''), 10);
+    var v = clampInt(input.value, min, 86400 * 30);
+    if (isNaN(raw) || raw < min) {
+      showToast('この構成では' + min + '秒以上にしてください', true);
+    }
+    var old = state.buttonSeconds[idx];
+    state.buttonSeconds[idx] = v;
+    input.value = String(v);
+    updateButtonConfigMin();
+    saveSettings();
+
+    // ボタンを再生成すると直後のタップが途切れるため、該当ボタンだけを更新する
+    var btns = el.impactButtons.querySelectorAll('.impact-btn');
+    var btn = btns[idx + 1]; // 先頭は丸めボタン
+    if (btn) {
+      btn.setAttribute('data-delay', String(v));
+      btn.textContent = formatDelay(v);
+    }
+    if (!state.round && state.delay === old) {
+      state.delay = v;
+      updateActiveImpactButton();
+      compute();
+    } else {
+      updateActiveImpactButton();
+    }
+  }
+
+  // 6分以上先で秒が00/30になる直近の時刻を返す
+  function nextRoundImpactMs(nowMs) {
+    var minMs = Math.max(6 * 60 * 1000, requiredMinSeconds() * 1000);
+    var target = nowMs + minMs;
+    var rem = ((target % 30000) + 30000) % 30000;
+    if (rem !== 0) target += 30000 - rem;
+    return target;
+  }
+
+  // キリの良い時刻ボタン押下時: 丸めモードで計算してそのままコピーする
+  function handleRoundButton() {
+    readInputs();
+    if (state.players.length === 0) {
+      showToast('プレイヤーがいません', true);
+      return;
+    }
+    state.round = true;
+    state.delay = 0;
+    updateActiveImpactButton();
+    compute();
+    var text = el.chatPreview.textContent;
+    if (!text) return;
+    // クリックイベント内で同期的にコピーを呼び出す
+    copyTextToClipboard(text);
+  }
+
+  // 着弾タイミングボタン押下時: 計算してそのままコピーする
+  function handleImpactButton(delay) {
+    readInputs();
+    if (state.players.length === 0) {
+      showToast('プレイヤーがいません', true);
+      return;
+    }
+    if (delay < requiredMinSeconds()) {
+      showToast('この秒数では集結開始が過去になります', true);
+      return;
+    }
+    state.round = false;
+    state.delay = delay;
+    updateActiveImpactButton();
+    compute();
+    var text = el.chatPreview.textContent;
+    if (!text) return;
+    // クリックイベント内で同期的にコピーを呼び出す
+    copyTextToClipboard(text);
+  }
+
+  // 計算を実行し、結果を描画する
+  function compute() {
+    readInputs();
+    var nowMs = Date.now();
+    var other = state.tz === 'JST' ? 'UTC' : 'JST';
+    var results = []; // {name, tag, startMs, departMs, impactMs, rally}
+    var lines = [];
+
+    updateButtonConfigMin();
+
+    if (state.players.length === 0) {
+      el.resultList.textContent = '';
+      el.chatPreview.textContent = '';
+      el.resultError.textContent = 'プレイヤーを追加してください';
+      saveSettings();
+      return;
+    }
+
+    if (state.mode === 'A') {
+      // モードA: 丸めボタンなら6分以上先のキリの良い時刻、カスタムなら現在時刻＋秒数
+      var impactMs = state.round ? nextRoundImpactMs(nowMs) : nowMs + state.delay * 1000;
+      lines.push(buildHeader(impactMs, state.tz));
+      state.players.forEach(function (p) {
+        var marchMs = p.march * 1000;
+        var rallyMs = p.rally * 60000;
+        var departMs = impactMs - marchMs;
+        var startMs = departMs - rallyMs;
+        results.push({ name: p.name, tag: p.tag, startMs: startMs, departMs: departMs, impactMs: impactMs, rally: p.rally });
+        lines.push(buildLine(p, startMs, state.tz));
+      });
+    } else {
+      // モードB: 目標の着弾時刻から各プレイヤーの集結開始時刻を逆算する
+      var impactMs = parseTargetTime(state.targetH, state.targetM, state.targetS, state.tz, nowMs);
+      lines.push(buildHeader(impactMs, state.tz));
+      state.players.forEach(function (p) {
+        var marchMs = p.march * 1000;
+        var rallyMs = p.rally * 60000;
+        var departMs = impactMs - marchMs;
+        var startMs = departMs - rallyMs;
+        results.push({ name: p.name, tag: p.tag, startMs: startMs, departMs: departMs, impactMs: impactMs, rally: p.rally });
+        lines.push(buildLine(p, startMs, state.tz));
+      });
+    }
+
+    // 結果リストを描画する
+    el.resultList.textContent = '';
+    results.forEach(function (r) {
+      var item = document.createElement('div');
+      item.className = 'result-item';
+
+      var nameEl = document.createElement('div');
+      nameEl.className = 'r-name';
+      nameEl.textContent = displayName(r.name, r.tag);
+      item.appendChild(nameEl);
+
+      var row1 = document.createElement('div');
+      row1.className = 'r-row';
+      var l1 = document.createElement('span');
+      l1.className = 'r-label';
+      l1.textContent = '集結開始';
+      var v1 = document.createElement('span');
+      v1.className = 'r-main';
+      v1.textContent = fmtHMS(r.startMs, state.tz);
+      row1.appendChild(l1);
+      row1.appendChild(v1);
+      item.appendChild(row1);
+
+      var sub1 = document.createElement('div');
+      sub1.className = 'r-sub';
+      sub1.textContent = other + ' ' + fmtHMS(r.startMs, other);
+      item.appendChild(sub1);
+
+      var row2 = document.createElement('div');
+      row2.className = 'r-row';
+      var l2 = document.createElement('span');
+      l2.className = 'r-label';
+      l2.textContent = '着弾';
+      var v2 = document.createElement('span');
+      v2.className = 'r-sub';
+      v2.style.fontSize = '16px';
+      v2.style.fontWeight = '700';
+      v2.textContent = fmtHMS(r.impactMs, state.tz) + '（' + other + ' ' + fmtHMS(r.impactMs, other) + '）';
+      row2.appendChild(l2);
+      row2.appendChild(v2);
+      item.appendChild(row2);
+
+      el.resultList.appendChild(item);
+    });
+
+    el.chatPreview.textContent = composeChatText(lines);
+    el.resultError.textContent = '';
+    saveSettings();
+  }
+
+  // チャット文の前後に追加テキストを付けて組み立てる
+  function composeChatText(lines) {
+    var body = lines.join('\n');
+    var pre = (state.prefix || '').trim();
+    var suf = (state.suffix || '').trim();
+    var parts = [];
+    if (pre) parts.push(pre);
+    if (body) parts.push(body);
+    if (suf) parts.push(suf);
+    return parts.join('\n');
+  }
+
+  // 計算結果カード用の表示名を作る（同盟タグがあれば前置する）
+  function displayName(name, tag) {
+    var t = (tag || '').replace(/^\[|\]$/g, '').trim();
+    var prefix = t ? '[' + t + ']' : '';
+    return prefix + (name ? '@' + name : '（名前未設定）');
+  }
+
+  // チャット文の共通ヘッダーを生成する（タイムゾーンと着弾時刻を1回だけ表示）
+  function buildHeader(impactMs, tz) {
+    return '(集結) ' + tz + ' 着弾 ' + fmtHMS(impactMs, tz);
+  }
+
+  // プレイヤー1人分の行を生成する（共通情報はヘッダーに集約）
+  function buildLine(p, startMs, tz) {
+    var tag = (p.tag || '').replace(/^\[|\]$/g, '').trim();
+    var prefix = tag ? '[' + tag + ']' : '';
+    var name = p.name ? p.name : 'プレイヤー';
+    return prefix + '@' + name + ' ' + fmtHMS(startMs, tz) + ' ' + p.rally + '分';
+  }
+
+  // 選択中のタイムゾーン行を強調する
+  function updateClockPrimary() {
+    var jstPrimary = state.tz === 'JST';
+    el.rowJst.classList.toggle('primary', jstPrimary);
+    el.rowUtc.classList.toggle('primary', !jstPrimary);
+  }
+
+  // 時計を1秒ごとに更新する
+  function tickClock() {
+    var nowMs = Date.now();
+    el.clockUtc.textContent = fmtHMS(nowMs, 'UTC');
+    el.clockJst.textContent = fmtHMS(nowMs, 'JST');
+    el.clockDate.textContent = 'UTC ' + fmtDate(nowMs, 'UTC') + ' / JST ' + fmtDate(nowMs, 'JST');
+    updateClockPrimary();
+  }
+
+  // トーストを表示する
+  var toastTimer = null;
+  function showToast(msg, isError) {
+    el.toast.textContent = msg;
+    el.toast.classList.toggle('error', !!isError);
+    el.toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.toast.classList.remove('show'); }, 1500);
+  }
+
+  // execCommand を使ったコピーのフォールバック
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.setAttribute('readonly', '');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, 99999);
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    showToast(ok ? 'コピーしました！' : 'コピーに失敗しました', !ok);
+  }
+
+  // クリップボードへコピーする（クリックイベント内で同期的に呼び出す）
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        showToast('コピーしました！');
+      }).catch(function () {
+        fallbackCopy(text);
+      });
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  // プレビューの内容をコピーする
+  function copyResult() {
+    compute();
+    var text = el.chatPreview.textContent;
+    if (!text) {
+      showToast('プレイヤーがいません', true);
+      return;
+    }
+    copyTextToClipboard(text);
+  }
+
+  // 冒頭・末尾の追加テキストだけをコピーする
+  function copyExtraText(kind) {
+    readInputs();
+    var text = (kind === 'prefix' ? state.prefix : state.suffix).trim();
+    if (!text) {
+      showToast((kind === 'prefix' ? '冒頭' : '末尾') + 'のテキストが空です', true);
+      return;
+    }
+    copyTextToClipboard(text);
+  }
+
+  // タイムゾーン切替
+  function setTz(tz) {
+    state.tz = tz;
+    el.tzUtc.classList.toggle('active', tz === 'UTC');
+    el.tzJst.classList.toggle('active', tz === 'JST');
+    el.tzUtc.setAttribute('aria-pressed', tz === 'UTC' ? 'true' : 'false');
+    el.tzJst.setAttribute('aria-pressed', tz === 'JST' ? 'true' : 'false');
+    // 次の1秒待たずに主表示を切り替える
+    updateClockPrimary();
+    compute();
+  }
+
+  // モード切替
+  function setMode(mode) {
+    state.mode = mode;
+    el.modeA.classList.toggle('active', mode === 'A');
+    el.modeB.classList.toggle('active', mode === 'B');
+    el.modeA.setAttribute('aria-pressed', mode === 'A' ? 'true' : 'false');
+    el.modeB.setAttribute('aria-pressed', mode === 'B' ? 'true' : 'false');
+    el.panelA.hidden = mode !== 'A';
+    el.panelB.hidden = mode !== 'B';
+    compute();
+  }
+
+  // 目標時刻を秒単位で調整する
+  function adjustTarget(deltaSec) {
+    readInputs();
+    var total = state.targetH * 3600 + state.targetM * 60 + state.targetS + deltaSec;
+    total = ((total % 86400) + 86400) % 86400;
+    state.targetH = Math.floor(total / 3600);
+    state.targetM = Math.floor((total % 3600) / 60);
+    state.targetS = total % 60;
+    writeInputs();
+    compute();
+  }
+
+  // 目標時刻を現在時刻に合わせる
+  function setTargetNow() {
+    var p = partsInTz(Date.now(), state.tz);
+    state.targetH = p.h;
+    state.targetM = p.m;
+    state.targetS = p.s;
+    writeInputs();
+    compute();
+  }
+
+  // 行軍時間を秒単位で調整する（最後に触った入力欄）
+  function adjustMarch(deltaSec) {
+    if (!lastMarchInput) {
+      var first = el.playersContainer.querySelector('[data-field="march"]');
+      if (first) lastMarchInput = first;
+    }
+    if (!lastMarchInput) return;
+    var cur = clampInt(lastMarchInput.value, 0, 86400 * 30);
+    var next = Math.min(Math.max(cur + deltaSec, 0), 86400 * 30);
+    lastMarchInput.value = String(next);
+    compute();
+  }
+
+  // プレイヤーを追加する
+  function addPlayer() {
+    if (state.players.length >= MAX_PLAYERS) return;
+    state.players.push({ name: '', march: 60, rally: 5, tag: '' });
+    renderPlayers();
+    compute();
+  }
+
+  // メモを追加する（最大10件）
+  function addMemo() {
+    if (state.memos.length >= MAX_MEMOS) return;
+    readInputs();
+    state.memos.push('');
+    renderMemos();
+    saveSettings();
+    var inputs = el.memosContainer.querySelectorAll('textarea');
+    var last = inputs[inputs.length - 1];
+    if (last) last.focus();
+  }
+
+  // 状態をUIへ反映する
+  function syncUiFromState() {
+    writeInputs();
+    el.chatPrefix.value = state.prefix;
+    el.chatSuffix.value = state.suffix;
+    el.tzUtc.classList.toggle('active', state.tz === 'UTC');
+    el.tzJst.classList.toggle('active', state.tz === 'JST');
+    el.tzUtc.setAttribute('aria-pressed', state.tz === 'UTC' ? 'true' : 'false');
+    el.tzJst.setAttribute('aria-pressed', state.tz === 'JST' ? 'true' : 'false');
+    el.modeA.classList.toggle('active', state.mode === 'A');
+    el.modeB.classList.toggle('active', state.mode === 'B');
+    el.modeA.setAttribute('aria-pressed', state.mode === 'A' ? 'true' : 'false');
+    el.modeB.setAttribute('aria-pressed', state.mode === 'B' ? 'true' : 'false');
+    el.panelA.hidden = state.mode !== 'A';
+    el.panelB.hidden = state.mode !== 'B';
+    renderPlayers();
+    renderMemos();
+    autoResizeAll();
+  }
+
+  // テキストエリアの高さを内容に合わせて自動調整する（縦幅のみ）
+  function autoResize(ta) {
+    if (!ta) return;
+    if (ta.dataset.manual === '1') {
+      // 手動で縮めた高さを尊重し、内容がはみ出す場合だけ伸ばす
+      if (ta.scrollHeight > ta.clientHeight + 1) ta.style.height = ta.scrollHeight + 'px';
+      return;
+    }
+    ta.style.height = 'auto';
+    var h = ta.scrollHeight;
+    if (h > 0) ta.style.height = h + 'px';
+  }
+
+  // 画面内のすべてのテキストエリアを自動調整する
+  function autoResizeAll() {
+    Array.prototype.forEach.call(document.querySelectorAll('textarea'), autoResize);
+  }
+
+  // 自前ハンドルのドラッグで縦幅を変更する（ポインターイベントで PC・タッチ共通）
+  function bindResizeHandle() {
+    document.addEventListener('pointerdown', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.resize-handle') : null;
+      if (!btn) return;
+      var ta = document.getElementById(btn.getAttribute('aria-controls'));
+      if (!ta) return;
+      e.preventDefault();
+      var startY = e.clientY;
+      var startH = ta.getBoundingClientRect().height;
+      var pid = e.pointerId;
+      try { btn.setPointerCapture(pid); } catch (err) { /* 非対応ブラウザは無視 */ }
+
+      function onMove(ev) {
+        var next = startH + (ev.clientY - startY);
+        next = Math.min(Math.max(next, 48), 600);
+        ta.style.height = next + 'px';
+        ta.dataset.manual = '1';
+      }
+      function onEnd() {
+        btn.removeEventListener('pointermove', onMove);
+        btn.removeEventListener('pointerup', onEnd);
+        btn.removeEventListener('pointercancel', onEnd);
+        try { btn.releasePointerCapture(pid); } catch (err) { /* 無視 */ }
+      }
+      btn.addEventListener('pointermove', onMove);
+      btn.addEventListener('pointerup', onEnd);
+      btn.addEventListener('pointercancel', onEnd);
+    });
+
+    // キーボードでも操作できるようにする（↑↓で16pxずつ）
+    document.addEventListener('keydown', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.resize-handle') : null;
+      if (!btn) return;
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      var ta = document.getElementById(btn.getAttribute('aria-controls'));
+      if (!ta) return;
+      e.preventDefault();
+      var cur = ta.getBoundingClientRect().height || 48;
+      var next = cur + (e.key === 'ArrowUp' ? -16 : 16);
+      ta.style.height = Math.min(Math.max(next, 48), 600) + 'px';
+      ta.dataset.manual = '1';
+    });
+  }
+
+  // ヒント表示（ポップオーバー）の開閉
+  function bindInfoButtons() {
+    function closeAll() {
+      Array.prototype.forEach.call(document.querySelectorAll('.info-btn[aria-expanded="true"]'), function (btn) {
+        btn.setAttribute('aria-expanded', 'false');
+        var hint = document.getElementById(btn.getAttribute('aria-controls'));
+        if (hint) hint.hidden = true;
+      });
+    }
+
+    document.addEventListener('click', function (e) {
+      var target = e.target && e.target.closest ? e.target : null;
+      var btn = target ? target.closest('.info-btn') : null;
+      if (btn) {
+        var hint = document.getElementById(btn.getAttribute('aria-controls'));
+        if (!hint) return;
+        var open = btn.getAttribute('aria-expanded') === 'true';
+        closeAll();
+        if (!open) {
+          btn.setAttribute('aria-expanded', 'true');
+          hint.hidden = false;
+        }
+        return;
+      }
+      // 外側をクリックしたら閉じる
+      if (!target || !target.closest('.info-wrap')) closeAll();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeAll();
+    });
+  }
+
+  // イベントを束縛する
+  function bindEvents() {
+    el.tzUtc.addEventListener('click', function () { setTz('UTC'); });
+    el.tzJst.addEventListener('click', function () { setTz('JST'); });
+    el.modeA.addEventListener('click', function () { setMode('A'); });
+    el.modeB.addEventListener('click', function () { setMode('B'); });
+
+    ['targetH', 'targetM', 'targetS'].forEach(function (id) {
+      $(id).addEventListener('input', compute);
+      $(id).addEventListener('change', compute);
+    });
+
+    // チャット文の前後に追加するテキスト
+    [el.chatPrefix, el.chatSuffix].forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        autoResize(inp);
+        compute();
+      });
+      inp.addEventListener('change', compute);
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-target-delta]'), function (btn) {
+      btn.addEventListener('click', function () {
+        adjustTarget(parseInt(btn.getAttribute('data-target-delta'), 10));
+      });
+    });
+    el.targetNow.addEventListener('click', setTargetNow);
+
+    // カスタムボタンの秒数変更（確定時）
+    [[el.btnSec1, 0], [el.btnSec2, 1], [el.btnSec3, 2], [el.btnSec4, 3]].forEach(function (pair) {
+      pair[0].addEventListener('change', function () {
+        handleButtonSecondsInput(pair[1], pair[0]);
+      });
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-march-delta]'), function (btn) {
+      btn.addEventListener('click', function () {
+        adjustMarch(parseInt(btn.getAttribute('data-march-delta'), 10));
+      });
+    });
+
+    el.addPlayerBtn.addEventListener('click', addPlayer);
+    el.addMemoBtn.addEventListener('click', addMemo);
+    el.savePresetBtn.addEventListener('click', saveCurrentPreset);
+    el.copyBtn.addEventListener('click', copyResult);
+    el.copyPrefixBtn.addEventListener('click', function () { copyExtraText('prefix'); });
+    el.copySuffixBtn.addEventListener('click', function () { copyExtraText('suffix'); });
+
+    bindResizeHandle();
+    bindInfoButtons();
+
+    // ウィンドウ幅変更で折り返しが変わるため再調整する
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(autoResizeAll, 150);
+    });
+  }
+
+  // 起動処理
+  loadSettings();
+  loadPresets();
+  if (state.players.length === 0) {
+    state.players.push({ name: '', march: 60, rally: 5, tag: '' });
+  }
+  normalizeDelaySelection();
+  syncUiFromState();
+  renderImpactButtons();
+  syncButtonConfigValues();
+  renderPresets();
+  bindEvents();
+  tickClock();
+  compute();
+  setInterval(tickClock, 1000);
+})();
+</script>
+</body>
+</html>
