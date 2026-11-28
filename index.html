@@ -320,6 +320,23 @@
     color: var(--muted);
     margin: 0 0 4px;
   }
+  /* クイック調整の見出しと、自動コピーの控えめな表示 */
+  .quick-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 4px;
+  }
+  .quick-head .quick-label { margin: 0; }
+  .copy-status {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ok);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .copy-status.show { opacity: 1; }
   .quick-row.tight {
     gap: 6px;
     margin-top: 0;
@@ -844,7 +861,10 @@
       <!-- モードB: 着弾時刻から逆算 -->
       <div id="panelB" class="mode-panel" hidden>
         <div class="field" style="margin-bottom:6px">
-          <label id="targetLabel">目標の着弾時刻</label>
+          <div class="field-head">
+            <label id="targetLabel">目標の着弾時刻</label>
+            <button type="button" class="mini-copy-btn" id="copyTargetBtn" aria-label="現在の着弾時刻でチャット文をコピー">コピー</button>
+          </div>
           <div class="time-inputs" role="group" aria-labelledby="targetLabel">
             <div class="field">
               <div class="unit-input">
@@ -867,13 +887,16 @@
               </div>
             </div>
           </div>
-          <span class="quick-label">着弾時刻のクイック調整</span>
+          <div class="quick-head">
+            <span class="quick-label">着弾時刻のクイック調整</span>
+            <span class="copy-status" id="targetCopyStatus" role="status" aria-live="polite"></span>
+          </div>
           <div class="quick-row tight" aria-label="目標時刻のクイック調整">
+            <button type="button" class="quick-btn" id="targetNow">Now</button>
             <button type="button" class="quick-btn" data-target-delta="5">+5秒</button>
             <button type="button" class="quick-btn" data-target-delta="10">+10秒</button>
             <button type="button" class="quick-btn" data-target-delta="30">+30秒</button>
             <button type="button" class="quick-btn" data-target-delta="60">+1分</button>
-            <button type="button" class="quick-btn" id="targetNow">Now</button>
           </div>
         </div>
       </div>
@@ -991,6 +1014,8 @@
     panelA: $('panelA'), panelB: $('panelB'),
     targetH: $('targetH'), targetM: $('targetM'), targetS: $('targetS'),
     targetNow: $('targetNow'),
+    copyTargetBtn: $('copyTargetBtn'),
+    targetCopyStatus: $('targetCopyStatus'),
     impactButtons: $('impactButtons'),
     btnSec1: $('btnSec1'), btnSec2: $('btnSec2'), btnSec3: $('btnSec3'), btnSec4: $('btnSec4'),
     btnConfigHint: $('btnConfigHint'),
@@ -2145,8 +2170,20 @@
     toastTimer = setTimeout(function () { el.toast.classList.remove('show'); }, 1500);
   }
 
+  // クイック調整の自動コピー時に出す控えめな表示（連打しても再アニメーションしない）
+  var copyStatusTimer = null;
+  function showCopyStatus(msg) {
+    el.targetCopyStatus.textContent = msg;
+    el.targetCopyStatus.classList.add('show');
+    if (copyStatusTimer) clearTimeout(copyStatusTimer);
+    copyStatusTimer = setTimeout(function () {
+      el.targetCopyStatus.classList.remove('show');
+      el.targetCopyStatus.textContent = '';
+    }, 1200);
+  }
+
   // execCommand を使ったコピーのフォールバック
-  function fallbackCopy(text) {
+  function fallbackCopy(text, silent) {
     var ta = document.createElement('textarea');
     ta.setAttribute('readonly', '');
     ta.value = text;
@@ -2159,19 +2196,25 @@
     var ok = false;
     try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
     document.body.removeChild(ta);
-    showToast(ok ? 'コピーしました！' : 'コピーに失敗しました', !ok);
+    if (ok) {
+      if (silent) showCopyStatus('コピー済み');
+      else showToast('コピーしました！');
+    } else {
+      showToast('コピーに失敗しました', true);
+    }
   }
 
   // クリップボードへコピーする（クリックイベント内で同期的に呼び出す）
-  function copyTextToClipboard(text) {
+  function copyTextToClipboard(text, silent) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () {
-        showToast('コピーしました！');
+        if (silent) showCopyStatus('コピー済み');
+        else showToast('コピーしました！');
       }).catch(function () {
-        fallbackCopy(text);
+        fallbackCopy(text, silent);
       });
     } else {
-      fallbackCopy(text);
+      fallbackCopy(text, silent);
     }
   }
 
@@ -2221,6 +2264,16 @@
     compute();
   }
 
+  // モードBのクイック調整後に、計算済みのチャット文を静かにコピーする
+  function copyAfterAdjust() {
+    var text = el.chatPreview.textContent;
+    if (!text) {
+      showToast('プレイヤーがいません', true);
+      return;
+    }
+    copyTextToClipboard(text, true);
+  }
+
   // 目標時刻を秒単位で調整する
   function adjustTarget(deltaSec) {
     readInputs();
@@ -2231,6 +2284,7 @@
     state.targetS = total % 60;
     writeInputs();
     compute();
+    copyAfterAdjust();
   }
 
   // 目標時刻を現在時刻に合わせる
@@ -2241,6 +2295,7 @@
     state.targetS = p.s;
     writeInputs();
     compute();
+    copyAfterAdjust();
   }
 
   // プレイヤーを追加する
@@ -2475,6 +2530,7 @@
     el.addMemoBtn.addEventListener('click', addMemo);
     el.savePresetBtn.addEventListener('click', saveCurrentPreset);
     el.copyBtn.addEventListener('click', copyResult);
+    el.copyTargetBtn.addEventListener('click', copyResult);
     el.copyPrefixBtn.addEventListener('click', function () { copyExtraText('prefix'); });
     el.copySuffixBtn.addEventListener('click', function () { copyExtraText('suffix'); });
 
