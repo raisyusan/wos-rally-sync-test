@@ -1185,9 +1185,10 @@
       var data = JSON.parse(raw);
       if (data.tz === 'JST' || data.tz === 'UTC') state.tz = data.tz;
       if (data.mode === 'A' || data.mode === 'B') state.mode = data.mode;
-      if (typeof data.targetH === 'number') state.targetH = data.targetH;
-      if (typeof data.targetM === 'number') state.targetM = data.targetM;
-      if (typeof data.targetS === 'number') state.targetS = data.targetS;
+      // 入力時と同じ範囲へ丸める（壊れた保存データでも表示と計算がずれないようにする）
+      if (typeof data.targetH === 'number') state.targetH = clampInt(data.targetH, 0, 23);
+      if (typeof data.targetM === 'number') state.targetM = clampInt(data.targetM, 0, 59);
+      if (typeof data.targetS === 'number') state.targetS = clampInt(data.targetS, 0, 59);
       if (typeof data.delay === 'number') state.delay = data.delay;
       if (typeof data.round === 'boolean') {
         state.round = data.round;
